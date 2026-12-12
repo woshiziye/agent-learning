@@ -1,0 +1,102 @@
+"""Ch02 实验：工具调用的协议细节。
+
+运行：python labs\ch02_tool_calling.py
+
+演示三件事：
+1. 一次响应里可以请求多个工具（并行）；
+2. 参数非法时工具返回**错误字符串**，回灌给模型自我纠正；
+3. tool_call_id 必须配对回填，否则多轮调用会错乱。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+from mock.llm import MockLLM  # noqa: E402
+from mock.tools import build_registry  # noqa: E402
+
+
+def run(user_input, llm, registry, max_steps=6):
+    messages = [
+        {"role": "system", "content": "你可以调用工具。若工具返回错误，请根据错误修正参数后重试。"},
+        {"role": "user", "content": user_input},
+    ]
+    for step in range(1, max_steps + 1):
+        resp = llm.chat(messages, tools=registry.specs())
+        messages.append(resp)
+        if not resp.get("tool_calls"):
+            print("[step {0}] 最终回答：{1}".format(step, resp["content"]))
+            return resp["content"], messages
+
+        calls = resp["tool_calls"]
+        print("[step {0}] 模型请求 {1} 个工具：{2}".format(
+            step, len(calls), [c["function"]["name"] for c in calls]))
+
+        for call in calls:
+            name = call["function"]["name"]
+            args = json.loads(call["function"]["arguments"])
+            print("    -> 调用 {0}({1})".format(name, args))
+            result = registry.call(name, args)
+            print("    <- 返回 {0}".format(result))
+            messages.append(
+                {"role": "tool", "tool_call_id": call["id"], "content": result}
+            )
+    return "未完成", messages
+
+
+def main():
+    registry = build_registry(readonly=True, write=False)
+
+    print("=" * 60)
+    print("场景 1：并行请求两个工具（天气 + 制度检索）")
+    print("=" * 60)
+    llm = MockLLM(script=[
+        {"tool_calls": [
+            {"id": "call_a", "name": "get_weather", "arguments": {"city": "上海"}},
+            {"id": "call_b", "name": "search_docs", "arguments": {"query": "报销", "top_k": 2}},
+        ]},
+        {"content": "已查完：多云 26°C；报销制度文档 2 篇。"},
+    ])
+    run("查上海天气，并告诉我报销制度怎么规定的", llm, registry)
+
+    print()
+    print("=" * 60)
+    print("场景 2：参数非法 -> 工具拒绝 -> 错误回灌 -> 模型改参数重试")
+    print("=" * 60)
+    llm = MockLLM(script=[
+        {"tool_calls": [{"id": "c1", "name": "get_weather", "arguments": {"city": "../../etc/passwd"}}]},
+        {"tool_calls": [{"id": "c2", "name": "get_weather", "arguments": {"city": "上海"}}]},
+        {"content": "上海现在多云，26°C。"},
+    ])
+    _, messages = run("帮我查个天气", llm, registry)
+
+    print()
+    print("-" * 60)
+    print("回灌的消息（注意 role=tool 必须带 tool_call_id）：")
+    for m in messages:
+        if m.get("role") == "tool":
+            print("    tool_call_id={0} content={1}".format(
+                m.get("tool_call_id"), m.get("content")[:60]))
+
+    print()
+    print("=" * 60)
+    print("场景 3：工具不存在时的兜底")
+    print("=" * 60)
+    llm = MockLLM(script=[
+        {"tool_calls": [{"id": "c9", "name": "rm_rf", "arguments": {"path": "/"}}]},
+        {"content": "没有这个工具，我无法执行。"},
+    ])
+    run("删掉根目录", llm, registry)
+
+
+if __name__ == "__main__":
+    main()
+
