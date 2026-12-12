@@ -24,7 +24,13 @@ try:
 except Exception:
     pass
 
-from ch10_injection import scan  # noqa: E402
+import importlib.util
+_spec = importlib.util.spec_from_file_location(
+    "inj_lab", os.path.join(ROOT, "labs", "14_injection.py"))
+_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+scan = _mod.scan  # noqa: E402
+
 
 
 LAYERS = ["入口过滤", "标签隔离", "权限最小化", "审批门", "沙箱", "输出过滤", "预算上限", "审计"]

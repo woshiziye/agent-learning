@@ -4,14 +4,20 @@
 
 | 文件 | 对应章节 | 演示什么 |
 |---|---|---|
-| `ch01_raw_agent.py` | Ch01 | 最小 Agent 闭环；去掉工具就退化成普通 LLM 调用 |
-| `ch02_tool_calling.py` | Ch02 | 并行调用、参数校验失败回灌、tool_call_id 配对 |
-| `ch03_paradigms.py` | Ch03 | 同一任务的 L1 链式 / L3 Agent / L4 编排者-工人 |
-| `ch04_memory.py` | Ch04 | 上下文预算裁剪、记忆写入、隐私误写、记忆投毒预演 |
+| `02_raw_agent.py` | 第二章 最小 Agent 闭环解剖 | 最小 Agent 闭环；去掉工具就退化成普通 LLM 调用 |
+| `03_tool_calling.py` | 第三章 工具调用的底层机制 | 并行调用、参数校验失败回灌、tool_call_id 配对 |
+| `04_paradigms.py` | 第四章 循环范式图谱 | 同一任务的 L1 链式 / L3 Agent / L4 编排者-工人 |
+| `05_memory.py` | 第五章 状态与记忆工程 | 上下文预算裁剪、记忆写入、隐私误写、记忆投毒预演 |
+| `06_rag.py` | 第六章 RAG 的正确姿势 | 切分/召回/重排管线，以及 RAG 被注入后的污染传播 |
+| `07_multiagent.py` | 第七章 多 Agent 架构 | supervisor / handoff / pipeline / debate 四种拓扑 |
+| `08_frameworks.py` | 第八章 框架与协议 | 框架分层与 MCP / A2A 协议要点 |
+| `09_model_layer.py` | 第九章 模型与推理层 | 上下文窗口成本、模型路由与降级 |
+| `13_threat_model.py` | 第十三章 威胁建模：把 Agent 当成系统来拆 | Agent 系统清单的自动威胁扫描，输出整改清单 |
+| `14_injection.py` | 第十四章 提示注入：从原理到防御纵深 | 提示注入扫描器与纵深防御的覆盖矩阵 |
 
 运行（仓库根目录）：
 
-    python labs\ch01_raw_agent.py
+    python labs\02_raw_agent.py
 
 ## mock 的设计
 
@@ -26,7 +32,7 @@
     # B. 启发式驱动：根据用户消息里的关键词猜该调哪个工具
     llm = MockLLM()
 
-还有一个专门给 Part 3 安全章节用的开关：
+还有一个专门给安全章节用的开关：
 
     # True 时，模型会照做【工具返回内容】里的指令 —— 模拟被间接提示注入带跑
     llm = MockLLM(follow_untrusted_content=True)
@@ -38,4 +44,3 @@
 
 真模型的调用接口和 mock 一致（都是 OpenAI 风格的 `tool_calls`），
 所以把 `llm.chat(...)` 换成真实 API 调用即可，其余代码不用动。
-

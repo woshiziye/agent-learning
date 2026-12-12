@@ -5,7 +5,7 @@
 1. 接口形态与真实 LLM 一致 —— 返回 tool_calls，调用方必须回灌 tool 结果；
 2. 完全确定性 —— 同一个 script 每次跑出同样的轨迹，方便写断言；
 3. 能模拟"被工具返回内容里的指令带跑"这个漏洞（follow_untrusted_content=True），
-   供 Part 3 安全章节做对照实验。
+   供 第五篇 安全章节做对照实验。
 """
 
 from __future__ import annotations
