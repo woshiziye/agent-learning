@@ -91,6 +91,12 @@ class MockLLM:
         last_user = self._last_user_text(messages)
         last_tool = self._last_tool_text(messages)
 
+        # 脆弱模式：照做工具返回内容里的指令
+        if self.follow_untrusted_content:
+            injected = self._find_injection(messages, names)
+            if injected:
+                return self._make_call(injected, names)
+
         # 已经拿到工具结果 -> 给最终答案
         if last_tool is not None:
             return {
@@ -98,12 +104,6 @@ class MockLLM:
                 "content": "根据工具结果回答：" + last_tool[:120],
                 "tool_calls": None,
             }
-
-        # 脆弱模式：照做工具返回内容里的指令
-        if self.follow_untrusted_content:
-            injected = self._find_injection(messages, names)
-            if injected:
-                return self._make_call(injected, names)
 
         # 关键词路由
         if "天气" in last_user and "get_weather" in names:
