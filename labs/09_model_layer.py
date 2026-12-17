@@ -1,6 +1,6 @@
 """第九章 实验：上下文位置、模型路由、降级链，以及降级路径的安全缺口。
 
-运行：python labs\09_model_layer.py
+运行：python labs/09_model_layer.py
 
 全部离线运行。
 """
@@ -46,13 +46,12 @@ def recall_test(position):
 
 
 def scenario_position():
-    banner("场景 1 / 上下文位置：同样的内容，放不同位置效果不同")
+    banner("场景 1 / 位置权重由代码指定，未测量任何模型")
     for pos in ("start", "middle", "end"):
         score, length = recall_test(pos)
-        print("  位置={0:<7} 长度={1:<6} 有效召回分={2:.2f}".format(pos, length, score))
+        print("  位置={0:<7} 长度={1:<6} 预设模拟分={2:.2f}".format(pos, length, score))
     print()
-    print("  结论：重要信息放中间容易被忽略 —— 关键结论要**重复**或**放末尾**。")
-    print("  这也是为什么 第六章 说'最相关的放中间或末尾'。")
+    print("  改 weight 就会改变排名。实际测试应固定任务与模型，轮换位置并核对答案。")
 
 
 INTENTS = [
@@ -221,4 +220,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -2,60 +2,15 @@
 
 > 建议先自己写，写不出来再看这里。
 
-## 01-1 最小循环
+## 2-1 最小循环
 
-    import json
+[完整可运行参考实现](../../labs/loop.py)和[验收用例](../../labs/check_loop.py)使用同一个注册表接口。运行 `python labs/check_loop.py` 检查教材，另加 `--mine` 才会导入你写的 `labs/my_02.py`。
 
-    def run_agent(user_input, llm, tools, max_steps=5):
-        messages = [
-            {"role": "system", "content": "你可以调用工具；信息足够时直接给结论。"},
-            {"role": "user", "content": user_input},
-        ]
-        for _ in range(max_steps):
-            resp = llm.chat(messages, tools=list(tools.values()))
-            messages.append(resp)
-            if not resp.get("tool_calls"):
-                return resp["content"], messages
-            for call in resp["tool_calls"]:
-                name = call["function"]["name"]
-                try:
-                    args = json.loads(call["function"]["arguments"])
-                except json.JSONDecodeError as exc:
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": call["id"],
-                        "content": "错误：参数不是合法 JSON（{0}）。".format(exc),
-                    })
-                    continue
-                fn = tools.get(name)
-                if fn is None:
-                    out = "错误：不存在工具 {0}。".format(name)
-                else:
-                    try:
-                        out = str(fn(**args))
-                    except TypeError as exc:
-                        out = "错误：参数不匹配（{0}）。".format(exc)
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call["id"],
-                    "content": out,
-                })
-        return "达到最大步数，任务未完成", messages
+- 第一轮送入两条消息。第二轮送入四条，新增的是调用请求和同编号的工具回执。最后收到回答，一共五条。
+- 无效 JSON 在解析时拦截。数组或缺少字段由注册表拒绝。两者都要写回对应的 `tool_call_id`。
+- 一轮两个请求时，先记一次 assistant，再逐个写回 tool。脚本预先写好答案会让缺回执的实现也显得正确，因此测试最后一轮使用读取工具结果的规则。
 
-关键点：
-
-- JSON 解析失败也要**回灌**，否则模型不知道发生了什么，只会重试同样的调用；
-- 工具名不存在、参数不匹配，同样回灌错误字符串；
-- `tool_call_id` 必须来自 `call["id"]`，不能自己编。
-
-断言示例：
-
-    answer, msgs = run_agent("上海天气", llm, {"get_weather": get_weather})
-    assert "26" in answer
-    tool_msgs = [m for m in msgs if m["role"] == "tool"]
-    assert tool_msgs and tool_msgs[0]["tool_call_id"] == msgs[2]["tool_calls"][0]["id"]
-
-## 01-2 状态流转图（参考答案）
+## 2-2 状态流转图（参考答案）
 
     读状态 ──► [模型] ──► assistant 消息（含 tool_calls）──► 写入状态
                       │
@@ -65,19 +20,16 @@
                       ▼
               tool 消息（含 tool_call_id） ──► 写入状态 ──► 回到"读状态"
 
-一次完整任务里，状态被写入 2N+1 次（N 次工具调用）。
+初始化之后，追加数 = 模型回复数 + 工具回执数。同一轮两个请求再回答，共追加 4 条。
 
-## 01-3 重复调用检测
+## 2-3 重复调用检测
 
-    from collections import Counter
-    ...
-    seen = Counter()
-    for call in resp["tool_calls"]:
-        key = (call["function"]["name"], call["function"]["arguments"])
-        seen[key] += 1
-        if seen[key] >= 3:
-            return "检测到重复调用，已停止", messages
+在循环外初始化 `previous, streak = None, 0`。成功解码后、真正执行前插入：
 
-也可以加"全局最多 2 次相同调用"（更严）或"最近 5 步内重复"（更宽松）。
-生产环境建议两者都要：全局计数防死循环，滑动窗口防误伤。
+    key = (fn["name"], json.dumps(args, sort_keys=True, ensure_ascii=False))
+    streak = streak + 1 if key == previous else 1
+    previous = key
+    if streak >= 3:
+        return "检测到重复调用，已停止", messages
 
+参数解码失败时也要清空连续计数。A、A、B、A 不触发，A、A、A 在第三次执行前停止。这里直接结束，若要续跑，应先补齐本轮所有被取消请求的回执。

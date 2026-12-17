@@ -1,40 +1,28 @@
 # 练习 第五章 参考解
 
-## 04-1 摘要压缩
+## 5-1 摘要压缩
 
-    def _summarize(self, tool_msgs):
-        """把若干条工具结果压成三要素摘要。"""
-        done = []
-        concl = []
-        for m in tool_msgs:
-            body = m["content"][:60]
-            done.append(body)
-            concl.append(body)
-        return ("已做过：{0}\n结论：{1}\n未做：还需确认后续步骤是否必要"
-                .format("；".join(done), "；".join(concl)))
+不要移除单条回执，否则一条包含多个请求的 assistant 消息会缺少配对。用已核对的任务状态生成简短摘要。下面的 facts 只适用于本章场景 1，真实使用时从本次回执中提取事实并记录来源。
 
     def _maybe_compress(self):
-        total = self.total_chars()
-        if total <= self.max_chars:
-            return
-        tool_msgs = [m for m in self.messages if m.get("role") == "tool"]
-        if not tool_msgs:
-            # 没有工具结果可压，就丢弃最旧的历史消息
-            old = next((m for m in self.messages if m.get("role") in ("user", "assistant")), None)
-            if old is not None:
-                self.messages.remove(old)
-            return
-        head = tool_msgs[: max(1, len(tool_msgs) // 2)]
-        summary = self._summarize(head)
-        first = head[0]
-        first["content"] = "[摘要] " + summary
-        for m in head[1:]:
-            self.messages.remove(m)
+        facts = {"c1": "已查天气，上海多云26°C，未查预报",
+                 "c2": "已查制度，住宿上限600元，未核对例外"}
+        for m in self.messages:
+            if self.total_chars() <= self.max_chars:
+                return
+            if m.get("role") != "tool":
+                continue
+            key = m["tool_call_id"]
+            short = facts.get(key)
+            if short and len(short) < len(m["content"]):
+                m["content"] = short
+                self.compressed.append(key)
+        if self.total_chars() > self.max_chars:
+            raise ValueError("无法在保留配对和证据的前提下压缩到目标")
 
-要点：压缩后**上下文长度必须真的下降**，否则只是把内容换个地方存。
-断言：`budget.total_chars() < 压缩前`。
+核对三件事：长度降到预算内，调用编号集合不变，摘要没有编造已完成的动作。
 
-## 04-2 记忆写入过滤
+## 5-2 记忆写入过滤
 
     import re
 
@@ -54,12 +42,12 @@
             return False
         if source in ("web", "user_input"):
             trusted = False
-        self.items.append({...})
+        self.items.append(dict(kind=kind, content=content, source=source, trusted=trusted))
         return True
 
 要点：过滤要**在写入时**做，不是读取时做 —— 因为一旦入库，它就已经在磁盘上了。
 
-## 04-3 记忆 schema 参考
+## 5-3 记忆 schema 参考
 
     CREATE TABLE memories (
       id           TEXT PRIMARY KEY,
@@ -81,4 +69,3 @@
   以及"哪些记忆包含这段内容"的反向查询（删除请求本身可能只给出"关于我的某次对话"）；
 - **审计**：谁在什么时候写了/读了哪条记忆；
 - **只读降级**：`trusted=0` 的记忆可以被检索，但**不能进入高危动作的决策依据**。
-

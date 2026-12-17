@@ -1,6 +1,6 @@
 """第四章 实验：同一件事，三种范式。
 
-运行：python labs\04_paradigms.py
+运行：python labs/04_paradigms.py
 
 对比点：调用次数 / 是否有显式计划 / 是否并行 / 谁决定下一步。
 """
@@ -71,7 +71,7 @@ def paradigm_agent(registry):
 
 
 def paradigm_orchestrator(registry):
-    """L4 编排者-工人：编排者先决定拆成几个子任务，再并行执行。"""
+    """L4 编排者-工人：编排者先决定拆成几个子任务，本例按固定顺序模拟两个独立工人。"""
     steps = []
     orch = MockLLM(script=[
         {"content": "拆成 2 个子任务：1) 天气 2) 报销制度"},
@@ -94,6 +94,7 @@ def paradigm_orchestrator(registry):
         msgs = [{"role": "user", "content": "子任务 {0}".format(i)}]
         for _ in range(3):
             resp = w.chat(msgs, tools=registry.specs())
+            msgs.append(resp)
             if not resp.get("tool_calls"):
                 results.append(resp["content"])
                 steps.append(("工人 {0} 完成".format(i), resp["content"]))
@@ -122,11 +123,10 @@ def main():
     print("任务：{0}".format(TASK))
     show("L1 固定链式（代码决定下一步）", paradigm_chain(build_registry(write=False)))
     show("L3 单 Agent 循环（模型决定下一步）", paradigm_agent(build_registry(write=False)))
-    show("L4 编排者-工人（模型决定拆几个子任务）", paradigm_orchestrator(build_registry(write=False)))
+    show("L4 编排者-工人（预设计划，固定两个工人）", paradigm_orchestrator(build_registry(write=False)))
     print()
     print("练习：把 L1 里的第二步也换成模型调用，观察它和 L3 的差别。")
 
 
 if __name__ == "__main__":
     main()
-

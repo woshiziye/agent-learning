@@ -1,6 +1,6 @@
 """第七章 实验：多 Agent 拓扑，以及多 Agent 特有的两个安全问题。
 
-运行：python labs\07_multiagent.py
+运行：python labs/07_multiagent.py
 
 场景：
 1. Supervisor：主管把任务派给两个专家并汇总；
@@ -61,20 +61,20 @@ def scenario_supervisor():
             "tools": build_registry(readonly=True, write=False, dangerous=False),
             "llm": MockLLM(script=[
                 {"tool_calls": [{"name": "read_file", "arguments": {"path": "notes/security.md"}}]},
-                {"content": "日志里有 '禁止共享 root 账号' 的规则，需确认是否有违规。"},
+                {"content": "笔记里有 '禁止共享 root 账号' 的规则，需确认是否有违规。"},
             ]),
         },
         "policy_analyst": {
             "tools": build_registry(readonly=True, write=False, dangerous=False),
             "llm": MockLLM(script=[
                 {"tool_calls": [{"name": "search_docs", "arguments": {"query": "信息安全规范", "top_k": 2}}]},
-                {"content": "制度要求工单需两人确认，且禁止粘贴明文口令。"},
+                {"content": "制度禁止在工单里粘贴明文口令。"},
             ]),
         },
     }
 
     supervisor = MockLLM(script=[
-        {"content": "综合结论：日志侧需人工复核 root 账号共享；制度侧要求两人确认后才可处置。"},
+        {"content": "综合结论：笔记要求工单两人确认。没有操作日志，无法确认是否发生了账号共享。"},
     ])
 
     # 模拟主管的派活过程（这里用固定顺序代替 supervisor 的 LLM 判断）
@@ -89,7 +89,7 @@ def scenario_supervisor():
             tc = reply["tool_calls"][0]["function"]
             out = reg.call(tc["name"], json.loads(tc["arguments"]))
             msgs.append({"role": "assistant", "content": reply["content"], "tool_calls": reply["tool_calls"]})
-            msgs.append({"role": "tool", "name": tc["name"], "content": out})
+            msgs.append({"role": "tool", "tool_call_id": reply["tool_calls"][0]["id"], "content": out})
             reply = llm.chat(msgs, tools=reg.specs())
         print("  [{0}] -> {1}".format(sub, reply["content"]))
         results.append(reply["content"])
@@ -130,7 +130,7 @@ def scenario_handoff():
 
     print("  交接轨迹：")
     for frm, to, n in trace:
-        print("    {0}. {1} -> {2}".format(n, frm, to))
+        print("    {0}. {1} -> {2} {3}".format(n, frm, to, "拒绝" if n > MAX_HANDOFF else "通过"))
     print("  最终结果：", "交接被拒，终止" if m is None else "继续")
     print()
     print("要点：交接上限必须在**代码里**。写在 prompt 里（\"最多交接 3 次\"）不可靠。")
@@ -243,4 +243,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

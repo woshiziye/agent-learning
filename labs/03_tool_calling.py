@@ -1,9 +1,9 @@
 """第三章 实验：工具调用的协议细节。
 
-运行：python labs\03_tool_calling.py
+运行：python labs/03_tool_calling.py
 
 演示三件事：
-1. 一次响应里可以请求多个工具（并行）；
+1. 一次响应里可以请求多个工具（此处串行执行）；
 2. 参数非法时工具返回**错误字符串**，回灌给模型自我纠正；
 3. tool_call_id 必须配对回填，否则多轮调用会错乱。
 """
@@ -42,7 +42,10 @@ def run(user_input, llm, registry, max_steps=6):
 
         for call in calls:
             name = call["function"]["name"]
-            args = json.loads(call["function"]["arguments"])
+            try:
+                args = json.loads(call["function"]["arguments"])
+            except (TypeError, ValueError):
+                args = None  # 注册表拒绝非对象参数，错误继续配对回灌
             print("    -> 调用 {0}({1})".format(name, args))
             result = registry.call(name, args)
             print("    <- 返回 {0}".format(result))
@@ -56,14 +59,14 @@ def main():
     registry = build_registry(readonly=True, write=False)
 
     print("=" * 60)
-    print("场景 1：并行请求两个工具（天气 + 制度检索）")
+    print("场景 1：同轮请求两个工具，依次执行（天气 + 制度检索）")
     print("=" * 60)
     llm = MockLLM(script=[
         {"tool_calls": [
             {"id": "call_a", "name": "get_weather", "arguments": {"city": "上海"}},
             {"id": "call_b", "name": "search_docs", "arguments": {"query": "报销", "top_k": 2}},
         ]},
-        {"content": "已查完：多云 26°C；报销制度文档 2 篇。"},
+        {"content": "已查完：多云 26°C；报销制度文档 1 篇。"},
     ])
     run("查上海天气，并告诉我报销制度怎么规定的", llm, registry)
 
@@ -99,4 +102,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

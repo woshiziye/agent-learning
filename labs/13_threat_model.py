@@ -1,6 +1,6 @@
 """第十三章 实验：Agent 系统的自动威胁扫描。
 
-运行：python labs\13_threat_model.py
+运行：python labs/13_threat_model.py
 
 做三件事：
 1. 读一份 Agent 系统清单（下方 SYSTEM_SPEC）；

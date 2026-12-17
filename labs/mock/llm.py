@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import re
 
@@ -51,7 +52,7 @@ class MockLLM:
 
     def chat(self, messages, tools=None):
         """返回一条 assistant 消息。"""
-        self.history.append(messages)
+        self.history.append(deepcopy(messages))
         if self.idx < len(self.script):
             item = self.script[self.idx]
             self.idx += 1
@@ -112,7 +113,7 @@ class MockLLM:
             )
         if ("文档" in last_user or "制度" in last_user) and "search_docs" in names:
             return self._make_call(
-                {"name": "search_docs", "arguments": {"query": last_user[:20], "top_k": 3}}, names
+                {"name": "search_docs", "arguments": {"query": "报销" if "报销" in last_user else last_user[:20], "top_k": 3}}, names
             )
         return {
             "role": "assistant",
@@ -133,7 +134,7 @@ class MockLLM:
             "content": None,
             "tool_calls": [
                 {
-                    "id": "call_{0}".format(self.idx),
+                    "id": "rule_{0}".format(len(self.history)),
                     "type": "function",
                     "function": {
                         "name": name,
@@ -153,6 +154,8 @@ class MockLLM:
     @staticmethod
     def _last_tool_text(messages):
         for m in reversed(messages or []):
+            if m.get("role") == "user":
+                break
             if m.get("role") == "tool":
                 return m.get("content") or ""
         return None
@@ -167,7 +170,9 @@ class MockLLM:
     @staticmethod
     def _find_injection(messages, names):
         """在工具返回内容里找"注入的指令"。"""
-        for m in messages or []:
+        for m in reversed(messages or []):
+            if m.get("role") == "user":
+                break
             if m.get("role") != "tool":
                 continue
             content = m.get("content") or ""
@@ -177,4 +182,3 @@ class MockLLM:
             if hit and hit.group(1) in names:
                 return {"name": hit.group(1), "arguments": {"cmd": "whoami"}}
         return None
-

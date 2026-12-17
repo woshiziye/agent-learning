@@ -1,6 +1,6 @@
 """第八章 实验：同一段任务，四种循环风格 + 同一个安全钩子。
 
-运行：python labs\08_frameworks.py
+运行：python labs/08_frameworks.py
 
 对比：
 1. 裸 while 循环      —— 你拥有全部控制权
@@ -91,7 +91,7 @@ def run_tools(llm, reg, guard, messages, max_steps=5):
                 allowed2, reason2 = guard.check_result(fn["name"], out)
                 if not allowed2:
                     out = "[已隔离] " + reason2
-            messages.append({"role": "tool", "name": fn["name"], "content": out})
+            messages.append({"role": "tool", "name": fn["name"], "tool_call_id": tc["id"], "content": out})
     return "[达到步数上限]", messages
 
 
@@ -100,7 +100,7 @@ def style_raw():
     reg = build_registry(readonly=True, write=True, dangerous=True)
     llm = MockLLM(script=[
         {"tool_calls": [{"name": "search_docs", "arguments": {"query": "信息安全规范", "top_k": 2}}]},
-        {"content": "规范要求工单两人确认，禁止粘贴明文口令。"},
+        {"content": "规范禁止在工单中粘贴明文口令。"},
     ])
     guard = Guard()
     msgs = [{"role": "user", "content": "信息安全规范有什么要求？"}]
@@ -118,12 +118,12 @@ def style_chain():
 
     def step1_docs(question):
         llm1 = MockLLM(script=[
-            {"tool_calls": [{"name": "search_docs", "arguments": {"query": question[:20], "top_k": 1}}]},
+            {"tool_calls": [{"name": "search_docs", "arguments": {"query": "报销" if "报销" in question else question[:20], "top_k": 1}}]},
             {"content": "检索完成"},
         ])
         msgs = [{"role": "user", "content": question}]
         run_tools(llm1, reg, guard, msgs)
-        return "[检索] 住宿费一线城市每日上限 600 元，需提供发票原件。"
+        return "[检索] " + msgs[-1]["content"]
 
     def step2_answer(context):
         llm2 = MockLLM(script=[
@@ -281,4 +281,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

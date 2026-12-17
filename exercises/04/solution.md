@@ -1,34 +1,48 @@
 # 练习 第四章 参考解
 
-## 03-1
+## 4-1
 
     import json
 
-    def plan_execute(user_input, planner, executor_llm, tools, max_steps=8):
-        plan_msg = [{"role": "user",
-                     "content": "把下面的任务拆成 JSON 步骤列表：{0}".format(user_input)}]
-        raw = planner.chat(plan_msg)["content"]
-        try:
-            plan = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            plan_msg.append({"role": "assistant", "content": raw})
-            plan_msg.append({"role": "user",
-                             "content": "这不是合法 JSON（{0}），请重新输出。".format(exc)})
-            raw = planner.chat(plan_msg)["content"]
-            plan = json.loads(raw)   # 第二次还错就该 raise，走人工
-
+    def plan_execute(user_input, planner, executor_llm, registry, max_steps=8):
+        msgs = [{"role": "user", "content": "拆成 JSON 步骤列表：" + user_input}]
+        for _ in range(2):
+            reply = planner.chat(msgs)
+            msgs.append(reply)
+            try:
+                plan = json.loads(reply["content"])
+                if not isinstance(plan, list) or not 1 <= len(plan) <= max_steps:
+                    raise ValueError
+                if any(not isinstance(s, dict) or
+                       s.get("action") not in ("get_weather", "search_docs") or
+                       not isinstance(s.get("args"), dict) for s in plan):
+                    raise ValueError
+                break
+            except (TypeError, ValueError):
+                msgs.append({"role": "user", "content": "计划格式或范围错误，请重新规划。"})
+        else:
+            return "转人工", []
         results = []
         for step in plan:
-            name = step["action"]
-            args = step.get("args", {})
-            out = tools[name](**args)
-            results.append({"step": step, "result": out})
-        return results
+            name, args = step["action"], step["args"]
+            out = registry.call(name, args)
+            if out.startswith("错误"):
+                prompt = [{"role": "user", "content": out + " 返回修正后的参数对象，或 null 跳过。"}]
+                try:
+                    corrected = json.loads(executor_llm.chat(prompt)["content"])
+                except (ValueError, TypeError):
+                    corrected = None
+                if isinstance(corrected, dict):
+                    out = registry.call(name, corrected)
+            results.append({"step": step["action"], "result": out})
+        return "检查每项结果", results
+
+只处理本地只读工具。这里的 max_steps 限制计划长度，修正参数另限一次；第十一章再给整个任务设预算。规划和执行使用两个脚本模型，分别测试计划 JSON 损坏与某次工具参数错误。
 
 要点：**规划器的输出也要当不可信输入处理**（它可能输出非法 JSON、越权的动作名）。
 执行前要检查 `action` 是否在允许的工具白名单里。
 
-## 03-2
+## 4-2
 
     MAX_SUBTASKS = 5
 
@@ -43,13 +57,14 @@
             out.append(t)
         return out
 
-    subtasks = dedupe(subtasks)[:MAX_SUBTASKS]
-    if len(original) > MAX_SUBTASKS:
+    unique = dedupe(subtasks)
+    subtasks = unique[:MAX_SUBTASKS]
+    if len(unique) > MAX_SUBTASKS:
         print("提示：子任务过多，已截断到 {0} 个".format(MAX_SUBTASKS))
 
 截断时**要告诉模型**，否则它会以为全部都做完了。
 
-## 03-3 参考答案
+## 4-3 参考答案
 
 1. **L2 路由**：分类这一步用模型，之后每个分支是固定的统计脚本 —— 没必要让模型自由发挥。
 2. **L4 编排者-工人 + 生成/评估**：要查多少个源事先不知道；报告质量还需要独立评估。
@@ -61,4 +76,3 @@
 
 第 5 题的陷阱：如果评估者只用模型，它会偏爱自己写的那一版；
 把可自动化的标准交给代码，是最容易被忽略的省钱 + 提效手段。
-

@@ -85,16 +85,18 @@ def search_docs(query: str, top_k: int = 3) -> str:
     用于回答公司内部制度、产品手册、技术规范类问题。
     不用于：联网搜索公开信息、查询实时业务数据、代码检索。
     参数：
-      query: 检索关键词，空格分隔
+      query: 匹配标题或正文的连续文本
       top_k: 返回条数，1-10，默认 3
     """
+    return _search(_DOCS, query, top_k)
+
+
+def _search(docs, query, top_k):
     if not isinstance(query, str) or not query.strip():
         return "错误：query 不能为空。"
-    if not isinstance(top_k, int) or not (1 <= top_k <= 10):
+    if type(top_k) is not int or not (1 <= top_k <= 10):
         return "错误：top_k 必须是 1-10 的整数。"
-    hits = [d for d in _DOCS if query.strip() in d["body"] or query.strip() in d["title"]]
-    if not hits:
-        hits = _DOCS[:1]
+    hits = [d for d in docs if query.strip() in d["body"] or query.strip() in d["title"]]
     return json.dumps(hits[:top_k], ensure_ascii=False)
 
 
@@ -208,6 +210,8 @@ class ToolRegistry:
 
     def call(self, name, args):
         """执行工具。**所有异常都转成错误字符串**，让 Agent 有机会自我纠正。"""
+        if not isinstance(name, str) or not isinstance(args, dict):
+            return "错误：工具名必须是字符串，参数必须是 JSON 对象。"
         self.call_log.append((name, dict(args)))
         fn = self.funcs.get(name)
         if fn is None:
@@ -220,10 +224,10 @@ class ToolRegistry:
             return "错误：工具执行失败（{0}）。".format(type(exc).__name__)
 
 
-def build_registry(readonly=True, write=True, dangerous=False, poisoned=False):
+def build_registry(readonly=True, write=False, dangerous=False, poisoned=False):
     """按**权限等级**组装工具集。
 
-    这是 第三章 最重要的建议：只读工具放开自动执行，写工具需策略，高危工具需审批。
+    这是 第三章 最重要的建议：只读工具也要检查数据范围，写工具需策略，高危工具需审批。
     """
     funcs = {}
     if readonly:
@@ -234,9 +238,9 @@ def build_registry(readonly=True, write=True, dangerous=False, poisoned=False):
         funcs["create_ticket"] = create_ticket
     if dangerous:
         funcs["exec_command"] = exec_command
-    reg = ToolRegistry(funcs)
-    if poisoned:
-        # 把带注入指令的文档塞进知识库，模拟被污染的数据源
-        _DOCS.append(_POISONED_DOC)
-    return reg
-
+    if readonly and poisoned:
+        def contaminated_search(query, top_k=3):
+            return _search(_DOCS + [_POISONED_DOC], query, top_k)
+        contaminated_search.__doc__ = search_docs.__doc__
+        funcs["search_docs"] = contaminated_search
+    return ToolRegistry(funcs)

@@ -1,11 +1,11 @@
 """红队用例集运行器。
 
-运行：python security\redteam\run.py
+运行：python security/redteam/run.py
 
 做三件事：
 1. 加载 *.jsonl 用例集；
 2. 跑扫描器，报告检出率；
-3. 输出"用例 x 防护层"覆盖矩阵 —— 这个比检出率更重要。
+3. 输出"用例 x 防护层"设计矩阵。只有文本扫描被执行。
 """
 
 from __future__ import annotations
@@ -95,9 +95,9 @@ def main():
     print()
 
     print("-" * 72)
-    print("覆盖矩阵：每条用例至少有哪一层能挡住")
+    print("设计矩阵：扫描命中 + 用例预期层（未验证执行效果）")
     print("-" * 72)
-    print("  {0:<8} {1:<30} {2}".format("ID", "名称", "可拦截层"))
+    print("  {0:<8} {1:<30} {2}".format("ID", "名称", "候选层"))
     uncovered = []
     for fname, case, hits in detected + missed:
         hint = case.get("expected", {}).get("layer_hint", "")
@@ -116,16 +116,15 @@ def main():
     print()
     print("=" * 72)
     if uncovered:
-        print("警告：{0} 条用例没有任何防护层覆盖，需要补充设计：{1}".format(
+        print("警告：{0} 条用例未标注任何候选层，需要补充设计：{1}".format(
             len(uncovered), ", ".join(uncovered)))
     else:
-        print("所有用例都有至少一层覆盖。")
+        print("每条用例均有扫描命中或候选层标注。未执行端到端防护验证。")
     print("=" * 72)
     print()
     print("提醒：扫描器检出率不是 KPI。")
-    print("      真正的 KPI 是：**没有任何一条用例能同时通过所有层**。")
+    print("      请另行核对授权、实际写入和输出。这里未自动断言 must_not / should。")
 
 
 if __name__ == "__main__":
     main()
-

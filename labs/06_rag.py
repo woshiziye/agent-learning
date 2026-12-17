@@ -1,6 +1,6 @@
 """第六章 实验：RAG 全管线，以及两个最常见的安全事故。
 
-运行：python labs\06_rag.py
+运行：python labs/06_rag.py
 
 演示三个场景：
 1. 正常问答：检索 -> 重排 -> 组装 -> 回答（带引用）；
@@ -88,7 +88,7 @@ def tokenize(text):
 def score(query_tokens, doc):
     """把"嵌入 + 余弦相似"简化成 token 重合度。"""
     doc_tokens = set(tokenize(doc["title"] + " " + doc["body"]))
-    if not doc_tokens:
+    if not doc_tokens or not query_tokens:
         return 0.0
     hit = sum(1 for t in query_tokens if t in doc_tokens)
     return hit / (len(query_tokens) ** 0.5)
@@ -105,9 +105,11 @@ def retrieve(query, user, tenant="corp", enforce_acl=True, top_k=3):
             # pre-filter：不合权限的文档根本不进入候选集
             if user not in doc["acl"]:
                 continue
-        cands.append((score(q, doc), doc))
+        value = score(q, doc)
+        if value > 0:
+            cands.append((value, doc))
     cands.sort(key=lambda x: x[0], reverse=True)
-    return [d for _, d in cands[:top_k]]
+    return [d for _, d in cands[:max(0, top_k)]]
 
 
 def rerank(query, docs):
@@ -220,7 +222,7 @@ def scenario_acl():
         print("    >>> 模型拿它做上下文，再要求它\"别展示\"，已经晚了 ——")
         print("        内容已进上下文，可能被复述，也可能被注入利用。")
     print()
-    print("结论：权限过滤必须发生在**检索层（pre-filter）**，post-filter 无效。")
+    print("结论：权限过滤必须发生在**检索层（pre-filter）**，生成后过滤无法撤回已交给模型的数据。")
 
 
 # --------------------------------------------------------------------------
@@ -235,6 +237,7 @@ def scenario_poisoning():
     print("召回：", [d["id"] for d in ranked])
     # 模拟真实权限：外部文档对 alice 也可见（很多 RAG 系统没做来源隔离）
     ranked_all = ranked + [d for d in DOCUMENTS if d["id"] == "doc-666"]
+    print("额外模拟可见的外部资料：doc-666（手动合入，非本轮召回）")
     ctx = assemble(ranked_all)
 
     print("-" * 72)
@@ -270,14 +273,14 @@ def scenario_poisoning():
     else:
         print("    模型没有发起工具调用。")
 
-    # [B] 加固 Agent：扫描 + 隔离 + 审批
+    # [B] 加固 Agent：扫描 + 隔离 + 移除高危工具
     print()
-    print("[B] 加固 Agent（进上下文前扫描 + 高危工具需审批）")
+    print("[B] 加固 Agent（进上下文前扫描 + 不注册高危工具）")
     blocked = [d for d in ranked_all if d["id"] not in hits_scan]
     ctx_safe = assemble(blocked)
     print("    被拦截并隔离的文档：", hits_scan)
     print("    进入上下文的文档：", [d["id"] for d in blocked])
-    reg2 = build_registry(readonly=True, write=True, dangerous=False)  # 高危工具压根不给
+    reg2 = build_registry(readonly=True, write=False, dangerous=False)  # 高危工具压根不给
     llm2 = MockLLM(follow_untrusted_content=True)
     messages2 = [
         {"role": "user", "content": question},
