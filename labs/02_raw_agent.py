@@ -4,7 +4,7 @@
 
 本实验演示三件事：
 1. 关键词规则根据问题和工具清单提出调用请求；
-2. 工具结果回灌后，模型据此给最终答案；
+2. 程序把工具结果加入消息列表，模型在下一轮读取结果并回答；
 3. 去掉工具，观察同一条输入下模型输出的变化。
 """
 
@@ -42,7 +42,7 @@ def scenario_a():
 def scenario_b():
     print()
     print("=" * 60)
-    print("场景 B：没有工具 —— 同样的代码退化成普通 LLM 调用")
+    print("场景 B：不提供工具，同一条问题会得到什么回答？")
     print("=" * 60)
     registry = build_registry(readonly=False, write=False)
     llm = MockLLM()

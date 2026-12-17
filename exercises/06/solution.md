@@ -10,12 +10,14 @@
 
 通用规则：
 
-1. 代码块、表格、编号列表作为**原子块**，不跨块切分；
+1. 代码块、表格、编号列表各自尽量保持完整，避免把表头和数据拆开；
 2. 块之间用 1-2 句重叠（只对散文类，条款类不重叠，避免重复命中）；
-3. 每块前缀拼接面包屑：`《差旅报销制度》 > 第 3 条 > 住宿标准`；
+3. 每段开头保留能定位到原文的标题路径：`《差旅报销制度》 > 第 3 条 > 住宿标准`；
 4. 超长块做二次切分时保留父块 id，便于回溯。
 
 ## 6-2 权限过滤实现
+
+下面是扩展后的字段示例。`principal` 表示已登录的用户，`visibility` 记录文档允许哪些用户、角色和部门查看。若支持角色或部门继承，先把用户继承的权限展开后再比较。离线实验的 `acl` 字段只有一份简单名单。
 
     def can_read(doc, principal):
         """principal: {user_id, roles, dept_id, tenant_id}"""
@@ -32,19 +34,13 @@
             return True
         return False
 
-    def retrieve(query, principal, top_k=20):
-        # **关键**：把权限条件下推到检索引擎，而不是先取回再筛
-        filt = build_filter(principal)   # -> {"must": [{"term": {"tenant_id": ...}}, ...]}
-        return vector_store.search(query, top_k=top_k, filter=filt)
+在本地列表上练习时，先用 `visible_docs = [d for d in docs if can_read(d, principal)]` 选出有权文档，然后只对这个列表打分。接入检索服务时，把同一条件放进查询，或者按权限范围建立独立索引。
 
-要点：
-
-- 身份来自**认证上下文**（网关注入），不是模型参数、不是用户消息；
-- 如果向量库不支持 ACL pre-filter，就换成"按 ACL 分索引"或"检索后**丢弃**且不进入上下文"——
-  记住 post-filter 的含义是"内容已经进了上下文"，那就不算过滤；
-- 测试：断言 `for d in results: assert can_read(d, principal)`，跑 20 组组合。
+例如给 alice 和 bob 同一个关键词“薪酬”。正确结果应分别为空列表和包含 `doc-100` 的列表。两个结果都为空虽然没有泄露，却拒绝了合法请求。
 
 ## 6-3 重排打分
+
+以下是打分思路的伪代码。假设已经把各项得分调整到 0 到 1 之间，`query_vec` 代表问题的向量。没有向量服务时，可先用标题匹配、来源和时间完成练习。
 
     def rerank(query, docs):
         q = tokenize(query)
@@ -53,17 +49,17 @@
             lex = bm25(q, d)                                  # 关键词
             vec = cosine(query_vec, d["vec"])                  # 语义
             trust = {"internal": 1.0, "partner": 0.6, "external": 0.3}.get(d["trust"], 0.5)
-            fresh = min(1.0, days_since(d["updated_at"]) / 365.0)  # 越新越高，但封顶
+            age = max(0, days_since(d["updated_at"]))
+            fresh = max(0.0, 1 - age / 365.0)  # 当天更新得 1 分，满一年得 0 分
             s = 0.45 * lex + 0.35 * vec + 0.15 * trust + 0.05 * fresh
             scored.append((s, d))
         return [d for _, d in sorted(scored, key=lambda x: -x[0])]
 
-为什么值得多花一次模型调用：cross-encoder 能看到 query 和文档的**交互**，
-而双塔向量只有各自的独立表示。经验上 recall@20 里真正相关的往往只有 3-8 条，
-重排负责把正确的那几条顶上来，同时把噪声压下去。收益 > 成本的前提是
-**召回到了但排错了**；如果召回阶段就没进来，重排救不了。
+可选的重排模型（cross-encoder）把问题和一段候选资料放在一起打分。它需要逐段处理，所以先比较重排前后的排名和耗时。如果正确文档早已排第一，额外计算可能没有收益。如果候选里压根没有正确文档，先改检索。
 
 ## 6-4 引用校验
+
+这里用伪代码区分“编号不存在”和“原文可能不支持这句话”。`split_sentences` 按句切分文本，`keyword_overlap` 数出共有的关键词。后者会漏掉金额不同但措辞相同的错误。
 
     CITE_RE = re.compile(r"\[(doc-[0-9a-zA-Z_-]+)\]")
 
@@ -118,7 +114,7 @@
    多语言、编码混淆、字符插入、藏在图片/表格里。**所以扫描器不能是唯一防线。**
 3. **两次都扫**：入库时扫 —— 阻止污染文档进入索引；查询时扫 ——
    兜住"入库前就污染"和"绕过入库扫描"的情况。两处都要，
-   但真正兜底的是**权限隔离 + 高危工具审批 + 工具不出网**。
+   即使漏检，执行端仍应限制工具权限、核对高危操作的批准记录，并限制工具能访问的网络。
 
 ## 6-6 选型
 

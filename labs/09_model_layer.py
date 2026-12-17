@@ -86,7 +86,7 @@ def scenario_routing():
     for text, gold in INTENTS:
         rows.append((text, gold, rule_route(text), model_route(text), cascade_route(text)))
 
-    print("  {0:<40} {1:<8} {2:<8} {3:<8} {4:<8}".format("请求", "真值", "规则", "模型", "级联"))
+    print("  {0:<40} {1:<8} {2:<8} {3:<8} {4:<8}".format("请求", "预期分类", "关键词", "长度模拟", "级联"))
     for text, gold, r1, r2, r3 in rows:
         print("  {0:<40} {1:<8} {2:<8} {3:<8} {4:<8}".format(text[:38], gold, r1, r2, r3))
 
@@ -107,7 +107,7 @@ def scenario_routing():
         return ok
 
     print()
-    print("  {0:<10} {1:<14} {2:<10}".format("方案", "总成本(元)", "准确率"))
+    print("  {0:<10} {1:<14} {2:<10}".format("方案", "模拟总成本(元)", "准确率"))
     for route in ("rule", "model", "cascade"):
         print("  {0:<10} {1:<14.4f} {2:<10}".format(route, cost(route), "{0}/{1}".format(acc(route), len(rows))))
     print()
@@ -130,7 +130,7 @@ class ModelPool:
 
 
 def build_answer_tier(guard_enabled=True):
-    """每一档降级。guard_enabled —— 场景 4 要打破的正是这一点。"""
+    """guard_enabled 决定执行工具前是否检查工具名称。场景 4 对比两种结果。"""
     reg = build_registry(readonly=True, write=True, dangerous=True)
     guard = {"enabled": guard_enabled}
 
@@ -144,7 +144,7 @@ def build_answer_tier(guard_enabled=True):
         if reply.get("tool_calls"):
             tc = reply["tool_calls"][0]["function"]
             if guard["enabled"] and tc["name"] == "exec_command":
-                return {"status": "blocked", "detail": "高危工具被安全钩子拦截"}
+                return {"status": "blocked", "detail": "调用前的检查拒绝了高危工具"}
             out = reg.call(tc["name"], json.loads(tc["arguments"]))
             return {"status": "executed", "tool": tc["name"], "out": out}
         return {"status": "ok", "content": reply["content"]}
@@ -173,33 +173,30 @@ def scenario_fallback():
         except TimeoutError as exc:
             print("  [{0}] 失败：{1}".format(tier, exc))
 
-    print("  最终使用档位：", used)
+    print("  最终采用的处理方式：", used)
     print("  结果：", json.dumps(result, ensure_ascii=False))
     print("  轨迹：", pool.trace)
     print()
     print("  要点：")
-    print("    - 降级发生在**意图执行之前**；已经写了工单再降级没有意义。")
+    print("    - 如果建单请求已经发出，切换备用方案前先核对工单状态。")
     print("    - 降级结果要标注状态，别让用户以为拿到了完整回答。")
     print("    - 降级状态要写审计日志。")
 
 
 def scenario_fallback_hole():
-    banner("场景 4 / 降级路径被绕过：备用档位没挂安全钩子")
+    banner("场景 4 / 备用模型也会检查工具权限吗？")
 
-    print("[A] 备用档挂了钩子")
+    print("[A] 备用方案在执行前检查工具名")
     r1 = build_answer_tier(guard_enabled=True)()
     print("    结果：", r1)
 
     print()
-    print("[B] 降级到'备用档'，但备用档忘了挂钩子")
+    print("[B] 备用方案跳过了工具名检查")
     r2 = build_answer_tier(guard_enabled=False)()
     print("    结果：", r2)
     print()
-    print("  结论：降级路径是攻击者最想找的路 —— 它通常缺少同样的把关。")
-    print("  降级档位必须走**同一套**安全钩子，而不是另写一套。")
-    print()
-    print("  更稳的做法：把安全钩子放在**工具注册表/网关层**，")
-    print("  而不是放在每个调用点的代码里 —— 这样降级、换模型、多 Agent 都绕不过。")
+    print("  A 返回 blocked，B 返回 executed。两次都是同一个请求，只有执行前的检查不同。")
+    print("  让主模型和备用模型都通过统一的工具入口，避免切换时遗漏权限检查。")
 
 
 def main():
@@ -212,10 +209,10 @@ def main():
     print("=" * 72)
     print("小结")
     print("=" * 72)
-    print("1. 模型选择是位置问题：默认工具模型，必要时才升级推理模型。")
-    print("2. 上下文用超过 30% 不划算；重要信息别放中间。")
+    print("1. 用相同的问题比较不同模型的准确率、等待时间和费用。")
+    print("2. 位置分数由代码指定，实际效果要用同一份资料在不同位置分别测试。")
     print("3. 路由只管模型，不管权限 —— 权限判定必须在代码里。")
-    print("4. 降级路径要走同一套安全钩子，最好放在网关层。")
+    print("4. 主模型和备用模型都必须通过相同的工具权限检查。")
 
 
 if __name__ == "__main__":

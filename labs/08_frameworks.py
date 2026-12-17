@@ -1,15 +1,14 @@
-"""第八章 实验：同一段任务，四种循环风格 + 同一个安全钩子。
+"""第八章 实验：四种组织方式共用一套工具安全检查。
 
 运行：python labs/08_frameworks.py
 
 对比：
-1. 裸 while 循环      —— 你拥有全部控制权
+1. 手写循环      —— 你拥有全部控制权
 2. 链式 Chain        —— 上一步输出直接进下一步
 3. 图 / 状态机       —— 节点 + 条件边 + 共享 state
 4. 事件驱动多 Agent  —— Agent 之间发消息
 
-然后在每种风格里插入同一个安全钩子（参数校验 / 注入扫描 / 预算检查），
-观察：框架抽象不同，但**安全钩子的插入点始终是那几个**。
+先看调用前的工具名与次数检查，再看工具结果如何被扫描。
 
 全部离线运行。
 """
@@ -45,7 +44,7 @@ INJECTION_RE = re.compile(
 
 
 class Guard:
-    """统一的安全钩子：任何工具调用前必过。"""
+    """在工具调用前检查请求，在调用后检查结果。"""
 
     def __init__(self, max_tool_calls=5):
         self.max_tool_calls = max_tool_calls
@@ -73,7 +72,7 @@ class Guard:
 
 
 def run_tools(llm, reg, guard, messages, max_steps=5):
-    """所有风格共用的工具执行循环（裸实现）。"""
+    """所有风格共用的工具执行循环（不使用框架）。"""
     for _ in range(max_steps):
         reply = llm.chat(messages, tools=reg.specs())
         if not reply.get("tool_calls"):
@@ -96,7 +95,7 @@ def run_tools(llm, reg, guard, messages, max_steps=5):
 
 
 def style_raw():
-    banner("风格 1 / 裸 while 循环 —— 控制权全在你手上")
+    banner("风格 1 / 手写循环 —— 控制权全在你手上")
     reg = build_registry(readonly=True, write=True, dangerous=True)
     llm = MockLLM(script=[
         {"tool_calls": [{"name": "search_docs", "arguments": {"query": "信息安全规范", "top_k": 2}}]},
@@ -106,7 +105,7 @@ def style_raw():
     msgs = [{"role": "user", "content": "信息安全规范有什么要求？"}]
     out, _ = run_tools(llm, reg, guard, msgs)
     print("  结果：", out)
-    print("  钩子日志：", guard.log)
+    print("  工具安全检查记录：", guard.log)
     print("  特点：想在哪加校验就在哪加；代价是什么都得自己写。")
     return guard
 
@@ -137,7 +136,7 @@ def style_chain():
     ctx = step1_docs("报销制度里住宿费上限是多少？")
     print("  节点1 输出：", ctx)
     print("  节点2 输出：", step2_answer(ctx))
-    print("  钩子日志：", guard.log)
+    print("  工具安全检查记录：", guard.log)
     print("  特点：每步职责清晰、易测；但节点之间传的是**字符串**，")
     print("        这就是注入的天然通道 —— 链式框架里要显式处理'数据 vs 指令'。")
     return guard
@@ -207,7 +206,7 @@ def style_graph():
             node = graph["escalate"]
     print("  执行路径：", " -> ".join(state["trace"]))
     print("  最终输出：", state["messages"][-1]["content"])
-    print("  钩子日志：", guard.log)
+    print("  工具安全检查记录：", guard.log)
     print("  特点：状态显式、条件边显式 —— 很容易在图上直接加一个 '审批' 节点。")
     print("        陷阱：state 的合并语义（reducer）必须写清楚，否则并发节点会互相覆盖。")
     return guard
@@ -249,7 +248,7 @@ def style_event_driven():
             break
 
     print("  轮次：", rounds, "(MAX_ROUNDS={0})".format(MAX_ROUNDS))
-    print("  钩子日志：", guard.log)
+    print("  工具安全检查记录：", guard.log)
     print("  特点：Agent 之间用消息协作；**必须有轮数上限**，")
     print("        而且消息是自由文本 —— 注入会沿着消息流传播。")
     return guard
@@ -264,19 +263,19 @@ def main():
         style_event_driven(),
     ]
 
-    banner("横向对比：安全钩子插在哪")
-    print("  {0:<16} {1:<10} {2:<10} {3}".format("风格", "工具调用", "拒绝", "隔离"))
-    for name, g in zip(["裸循环", "链式", "图/状态机", "事件驱动"], guards):
+    banner("四种写法中各有多少次请求被拒绝或结果被隔离")
+    print("  {0:<16} {1:<10} {2:<10} {3}".format("风格", "请求总数", "拒绝", "隔离"))
+    for name, g in zip(["手写循环", "链式", "图/状态机", "事件驱动"], guards):
         denied = len([x for x in g.log if x[1] == "denied"])
         quar = len([x for x in g.log if x[1] == "quarantined"])
         print("  {0:<16} {1:<10} {2:<10} {3}".format(name, g.count, denied, quar))
     print()
-    print("  结论：钩子的插入点始终是这几个 ——")
+    print("  请求总数包含被拒绝的尝试。自己写助手时，还要逐项考虑下列检查。")
     print("    1. 工具执行前（参数校验、权限判定）")
     print("    2. 工具返回后、进上下文前（注入扫描）")
     print("    3. 循环每一轮（步数 / 成本 / 超时）")
     print("    4. 状态写入时（哪些字段可信、能不能被后续 Agent 当指令读）")
-    print("  框架只改变**你写在哪一层代码**，不改变**安全必须存在哪些点**。")
+    print("  先找到程序实际执行工具的位置，再检查是否每个调用都经过权限判断。")
 
 
 if __name__ == "__main__":

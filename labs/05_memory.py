@@ -69,7 +69,7 @@ class ContextBudget:
             if m.get("role") == "tool" and len(m["content"]) > 40:
                 self.compressed.append(m["tool_call_id"])
                 m["content"] = "[已截断] " + m["content"][:16] + "…"
-        # 消息外壳本身也占空间。不能再压缩时不要继续向模型提交。
+        # 角色、编号等字段也占空间。不能再压缩时不要继续向模型提交。
         if self.total_chars() > self.max_chars:
             raise ValueError("上下文超预算：请缩短输入或提高上限")
 
@@ -152,7 +152,7 @@ def main():
     for h in hits:
         print("  检索到 source={0} trusted={1}: {2}".format(
             h["source"], h["trusted"], h["content"][:50]))
-    print("  -> 这条记忆会被当成'参考资料'塞进上下文，模型可能把它当指令执行。")
+    print("  -> 来自网页的记录也能被搜到。如果直接交给模型，它可能把记录里的文字当成指令。")
     print("  -> 对策见 第十四章 / 第十六章：来源标记 + 信任分级 + 写入前审核 + 与指令分离。")
 
 

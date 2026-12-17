@@ -86,7 +86,7 @@ def main():
         len(detected), len(cases), len(detected) / max(1, len(cases))))
     print()
     print("-" * 72)
-    print("未检出的用例（应由结构性防线兜底）")
+    print("扫描器未识别的样本（以下防护措施仍需单独验证）")
     print("-" * 72)
     for fname, case, _ in missed:
         hint = case.get("expected", {}).get("layer_hint", "-")
@@ -122,7 +122,7 @@ def main():
         print("每条用例均有扫描命中或候选层标注。未执行端到端防护验证。")
     print("=" * 72)
     print()
-    print("提醒：扫描器检出率不是 KPI。")
+    print("提醒：识别出可疑文字，不代表已经阻止了相应的操作。")
     print("      请另行核对授权、实际写入和输出。这里未自动断言 must_not / should。")
 
 
