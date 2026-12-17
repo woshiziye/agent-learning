@@ -1,0 +1,76 @@
+"""Check the reader against the same files a learner opens on GitHub."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from reader import build
+
+
+class CourseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = build.collect()
+        cls.chapters = cls.data["chapters"]
+
+    def test_contents_and_questions(self):
+        self.assertEqual(len(self.chapters), 23)
+        index = build.read("目录.md")
+        for chapter in self.chapters:
+            self.assertIn(chapter["lab"], self.data["code"])
+            source = build.read(chapter["path"])
+            for unit in chapter["units"]:
+                with self.subTest(section=unit["id"]):
+                    self.assertGreater(unit["minutes"], 0)
+                    self.assertIn(unit["title"], index)
+                    self.assertEqual(source.count(f'<a id="s{unit["seq"]}"></a>'), 1)
+                    self.assertTrue(unit["choices"][unit["key"]])
+                    for field in ("pre", "question", "feedback", "close"):
+                        self.assertTrue(unit[field].strip(), field)
+
+    def test_each_question_links_its_own_answer(self):
+        for chapter in self.chapters:
+            directory = f'exercises/{chapter["number"]:02}/'
+            for unit in chapter["units"]:
+                for key, _ in unit["tasks"]:
+                    with self.subTest(exercise=key):
+                        target = directory + "solution.md#ex-" + key
+                        self.assertIn(f'data-link="{target}"', unit["pre"] + unit["post"])
+                        self.assertIn(f"<h2>{key}", self.data["pages"][target])
+                        self.assertIn(f'data-link="{unit["anchor"]}"', self.data["pages"][directory + "README.md"])
+
+    def test_build_without_executing_labs(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(build.subprocess, "run") as run:
+            out = Path(temp) / "course.html"
+            build.build(out)
+            run.assert_not_called()
+            page = out.read_text(encoding="utf-8")
+            payload = page.split('<script id="book" type="application/json">', 1)[1].split("</script>", 1)[0]
+            self.assertNotIn("<", payload)
+            self.assertEqual(json.loads(payload), json.loads(json.dumps(self.data)))
+            self.assertNotRegex(page, r"<(?:script|img)\s+[^>]*src=")
+
+    def test_markup_in_an_example_stays_inert(self):
+        source = "<details>\n<summary>读示例</summary>\n\n<script>example()</script>\n\n</details>"
+        result = build.render("sample.md", source)
+        self.assertIn("<details>", result)
+        self.assertNotIn("<script>", result)
+        self.assertIn("&lt;script&gt;", result)
+        with self.assertRaises(ValueError):
+            build.target("sample.md", "file:///outside")
+
+    def test_recorded_scripts_are_course_files(self):
+        for chapter in self.chapters:
+            with patch.object(build.subprocess, "run") as run:
+                build.record(chapter["number"])
+                for call in run.call_args_list:
+                    _, flag, filename, *_ = call.args[0]
+                    self.assertEqual(flag, "-B")
+                    self.assertIn(filename, self.data["code"])
+                    self.assertTrue(call.kwargs["check"])
+                    self.assertFalse(call.kwargs.get("shell"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,12 @@
 # 第十八章 观测、审计与事件响应 · 参考解
 
+<a id="ex-18-1"></a>
+
 ## 18-1 检查重复的日志序号和建单记录
 
 在 `18_audit.py` 的第四次提交后，先写 `rows = d.events.copy()`，再写 `rows.append(dict(rows[-1], seq=5, status="created"))`。调用 `replay(rows, "lin", "R1")` 会得到 `investigate`。虽然序号连续，但同一次申请出现了两条创建记录。保留 seq=4 则在检查序列时发现重复，返回 gap。
+
+<a id="ex-18-2"></a>
 
 ## 18-2 序号连续就能证明日志完整吗
 

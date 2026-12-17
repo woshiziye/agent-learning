@@ -1,0 +1,216 @@
+"""Build a portable reader from the same Markdown that GitHub displays."""
+import argparse
+import hashlib
+import html
+import json
+from pathlib import Path
+import posixpath
+import re
+import subprocess
+import sys
+from urllib.parse import unquote, urlsplit
+
+from markdown_it import MarkdownIt
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+MD = MarkdownIt("commonmark", {"html": False}).enable("table")
+SECTION = re.compile(r'^<a id="s(\d+)"></a>\n\n## 第\S+节 (.+?)\n\n> 约 (\d+) 分钟 · (.+)$', re.M)
+QUIZ = re.compile(
+    r'^\*\*随手试一下\*\*　(.+?)\n\n((?:- [A-D]\. .+\n)+)\n'
+    r'<details>\n<summary>看答案和推导</summary>\n\n\*\*选 ([A-D])。\*\* '
+    r'([\s\S]+?)\n\n</details>', re.M)
+FOLD = re.compile(r'<details>\n<summary>([^\n]+)</summary>\n\n([\s\S]*?)\n\n</details>')
+EXERCISE = re.compile(r'^### 练习 (\d+-\d+) (.+)$', re.M)
+END = re.compile(r'^> \*\*本节小结\*\*　(.+)$', re.M)
+# The recording list is explicit. Never interpret shell commands from Markdown.
+LABS = {int(name[:2]): name for name in (
+    "01_messages.py", "02_raw_agent.py", "03_tool_calling.py", "04_paradigms.py",
+    "05_memory.py", "06_rag.py", "07_multiagent.py", "08_frameworks.py",
+    "09_model_layer.py", "10_eval.py", "11_reliable.py", "12_release.py",
+    "13_threat_model.py", "14_injection.py", "15_authorize.py", "16_privacy.py",
+    "17_supply.py", "18_audit.py", "19_architecture.py", "20_triage.py",
+    "21_review.py", "22_ticket.py", "23_check.py",
+)}
+EXTRA = {
+    1: [("01_messages.py", q) for q in ("上海现在多少度？", "把上海天气翻译成英文", "北京天气", "广州天气")]
+       + [("compare.py", x) for x in ("26", "31", "18")],
+    2: [("check_loop.py",)],
+    6: [("06_bridge.py", ref) for ref in ("A7", "A8")],
+    11: [("11_reliable.py", "--deadline", "44"), ("11_reliable.py", "--budget", "5"),
+         ("11_reliable.py", "--budget", "0")],
+    20: [("20_triage.py", "--now", "101"), ("20_triage.py", "--now", "200"),
+         ("20_triage.py", "--ref", "B7"), ("20_triage.py", "--ref", "A8")],
+    21: [("21_review.py", k) for k in ("D1", "D2", "D3", "D4")],
+    22: [("22_ticket.py", "--approve", "--at", t) for t in ("10", "11")]
+        + [("22_ticket.py", "--approve", "--change"), ("22_ticket.py", "--approve", "--ref", "B7")],
+}
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def record(chapter):
+    commands = [["labs/" + LABS[chapter]]]
+    commands += [["labs/" + script, *args] for script, *args in EXTRA.get(chapter, [])]
+    if chapter == 14:
+        commands.append(["security/redteam/run.py"])
+    runs = []
+    for args in commands:
+        run = subprocess.run([sys.executable, "-B", *args], cwd=ROOT, timeout=40, check=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+        runs.append({"command": "python3 " + " ".join(args), "text": run.stdout.strip()})
+    return runs
+
+
+def target(src, href):
+    url = urlsplit(html.unescape(href))
+    if url.scheme or url.netloc:
+        if url.scheme != "https":
+            raise ValueError(f"{src}: unexpected link {href}")
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(src), unquote(url.path))) if url.path else src
+    if path == "tests":
+        path = "tests/test_course.py"
+    return path + ("#" + url.fragment if url.fragment else "")
+
+
+def render(src, text):
+    """Only allow the specific fold structure used in this book. Escape all other raw HTML."""
+    def convert(block):
+        return MD.render(block.strip("\n"))
+
+    parts = []
+    last = 0
+    for m in FOLD.finditer(text):
+        parts.append(convert(text[last:m.start()]))
+        parts.extend(["<details><summary>", html.escape(m[1]), "</summary><div class=detailbody>",
+                      convert(m[2]), "</div></details>"])
+        last = m.end()
+    parts.append(convert(text[last:]))
+
+    def link(match):
+        path = target(src, match[1])
+        if path is None:
+            return '<a target="_blank" rel="noreferrer noopener" href="' + match[1] + '">'
+        return '<a href="#read" data-link="' + html.escape(path, quote=True) + '">'
+
+    result = re.sub(r'<a href="([^"]+)">', link, ''.join(parts))
+    result = result.replace("<table>", '<div class="tabwrap"><table>').replace("</table>", "</table></div>")
+    return result.replace("[ ] ", "☐ ")
+
+
+def require(value, location):
+    if not value:
+        raise ValueError("Check lesson format: " + location)
+    return value
+
+
+def file_id(p):
+    return p.relative_to(ROOT).as_posix()
+
+
+def parse_chapter(p, recordings):
+    path = file_id(p)
+    number = int(p.stem)
+    source = read(path)
+    intro = source.split('<a id="s1">')[0]
+    title = intro.splitlines()[0][2:]
+    tag = title.split(" ", 1)[0]
+    overview = render(path, intro.split("\n", 1)[1].split("<details>", 1)[0])
+    matches = list(SECTION.finditer(source))
+    require(matches and len(matches) == len(re.findall('^## 第', source, re.M)), path)
+    groups = {}
+    for title_group, start in re.findall(r'^\*\*([^*\n]+)\*\*\n\n- \[.+?\]\(#s(\d+)\)', intro, re.M):
+        groups[start] = title_group
+    units = []
+    for idx, match in enumerate(matches):
+        seq, name, minutes, lead = match.groups()
+        loc = f"{path}#s{seq}"
+        require(int(seq) == idx + 1, loc)
+        stop = matches[idx+1].start() if idx+1 < len(matches) else len(source)
+        body = source[match.end():stop].split("\n---\n")[0]
+        require(body.count("<details>") == body.count("</details>") == len(FOLD.findall(body)),loc)
+        q = require(QUIZ.search(body), loc)
+        end = require(END.search(body), loc)
+        require(len(QUIZ.findall(body)) == len(END.findall(body)) == 1 and q.end() < end.start(),loc)
+        question, raw, answer, why = q.groups()
+        options = re.findall(r"^- ([A-D])\. (.+)$",raw,re.M)
+        require([x for x,_ in options] == list("ABCD"[:len(options)]) and
+                2 <= len(options) and answer in dict(options),loc)
+        keys = EXERCISE.findall(body)
+        uid = f"{number}.{seq}"
+        units.append({
+            "id":uid, "anchor":loc, "chapter":number, "seq":int(seq), "title":name,
+            "lead":lead, "minutes":int(minutes), "group":groups.get(seq,""),
+            "pre":render(path,body[:q.start()]), "post":render(path,body[q.end():end.start()]),
+            "question":MD.renderInline(question), "choices":[MD.renderInline(x) for _,x in options],
+            "key":ord(answer)-65, "feedback":render(path,why), "close":MD.renderInline(end[1]),
+            "fingerprint":hashlib.sha256(q[0].encode()).hexdigest()[:16],
+            "tasks":keys,
+        })
+    return dict(path=path,number=number,part=int(p.parent.name[1:]),title=title,tag=tag,
+                overview=overview,units=units,lab="labs/"+LABS[number],
+                runs=record(number) if recordings else [])
+
+
+def collect(recordings=False):
+    chapters = [parse_chapter(path,recordings) for path in sorted(ROOT.glob("docs/p*/[0-9][0-9].md"))]
+    require([c["number"] for c in chapters] == list(range(1,len(chapters)+1)),"chapter order")
+    pages = {}
+    for name in ["学习指南.md","progress.md","docs/p1/basics.md","security/threat-model.md",
+                 "labs/README.md","security/redteam/README.md", "reader/README.md"]:
+        pages[name] = render(name,read(name))
+    for pattern in ("docs/appendix/*.md","exercises/*/checklist.md","exercises/*/README.md"):
+        for p in ROOT.glob(pattern):
+            pages[file_id(p)] = render(file_id(p),read(file_id(p)))
+    for p in ROOT.glob("exercises/*/solution.md"):
+        path = file_id(p)
+        s = read(path)
+        segments = re.split(r'^<a id="(ex-\d+-\d+)"></a>\n\n',s,flags=re.M)
+        require(len(segments)>1,path)
+        for key,part in zip(segments[1::2],segments[2::2]):
+            pages[path+"#"+key] = render(path,part.split("\n---\n")[0])
+        pages[path] = render(path,segments[0])+"".join(
+            pages[path+"#"+key] for key in segments[1::2])
+    code = {}
+    for pattern in ("labs/*.py","labs/desk/*.py","labs/mock/*.py","security/redteam/run.py","tests/test_course.py"):
+        for p in ROOT.glob(pattern):
+            code[file_id(p)] = read(file_id(p))
+    all_sections = [u for c in chapters for u in c["units"]]
+    destinations = {"目录.md","README.md"} | set(code) | set(pages)
+    destinations.update(c["path"] for c in chapters)
+    destinations.update(u["anchor"] for u in all_sections)
+    contents = read("目录.md")
+    for c in chapters:
+        tasks=[k for u in c["units"] for k,_ in u["tasks"]]
+        expect=re.findall(r'^## (\d+-\d+)(?: |$)',read(f'exercises/{c["number"]:02}/solution.md'),re.M)
+        require(tasks==expect and len(tasks)==len(set(tasks)),c["path"]+" exercise order")
+        for u in c["units"]:
+            require(f']({u["anchor"]})' in contents,u["anchor"]+" missing in 目录.md")
+    fragments = [u[k] for u in all_sections for k in ("pre","post","feedback")]
+    for content in list(pages.values()) + [c["overview"] for c in chapters] + fragments:
+        for href in re.findall('data-link="([^"]+)"',content):
+            require(html.unescape(href) in destinations,href)
+    return dict(chapters=chapters,pages=pages,code=code)
+
+
+def build(output, recordings=False):
+    data = collect(recordings)
+    serialized = json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
+    html_page = read("reader/template.html").replace("/*STYLES*/",read("reader/style.css"))
+    html_page = html_page.replace("/*LOGIC*/",read("reader/app.js")).replace("COURSE_DATA",serialized)
+    output.write_text(html_page,encoding="utf-8")
+    print(f'{len(data["chapters"])} chapters, {sum(len(c["units"]) for c in data["chapters"])} lessons: {output}')
+
+
+if __name__=="__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record",action="store_true",help="Run the local course examples to include their output.")
+    parser.add_argument("--output",type=Path,default=HERE/"offline.html")
+    args=parser.parse_args()
+    if args.output.suffix.lower()!=".html" or args.output.resolve()==HERE/"template.html":
+        parser.error("Use a separate .html file.")
+    build(args.output,args.record)

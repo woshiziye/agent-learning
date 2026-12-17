@@ -1,8 +1,12 @@
 # 第十六章 数据泄露与隐私 · 参考解
 
+<a id="ex-16-1"></a>
+
 ## 16-1 增加一个字段，检查有没有泄露
 
 在测试中用 `patch.dict(ALERTS["A7"], {"backup": {"email": "example@example.org"}})` 临时修改记录。对 `data, answer = lookup("lin", "A7")` 断言字段集合只含四个许可项、回答不含地址。单独调用 `project("A7", {"service": "pay"})` 应返回 review。
+
+<a id="ex-16-2"></a>
 
 ## 16-2 检查调试日志是否写入了个人信息
 

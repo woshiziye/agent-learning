@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent 工程与安全 · 分节阅读</title>
+  <style>/*STYLES*/</style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand"><span aria-hidden="true" class="emblem"><i></i><i></i><i></i></span>Agent 工程与安全</div>
+      <button data-open="index" class="index-button">全书目录 ▾</button>
+      <div class="toolbar">
+        <button data-open="lab">本章实验</button>
+        <button data-open="library">查资料</button>
+        <button data-open="progress">学习记录</button>
+      </div>
+    </div>
+  </header>
+  <noscript>请打开实验包里的 README.md 阅读 Markdown 版，或在支持脚本的浏览器里打开这个本地文件。</noscript>
+  <div class="layout">
+    <aside>
+      <div id="part" class="eyebrow"></div>
+      <h2 id="book-title"></h2>
+      <div class="counter" role="status"></div>
+      <div class="meter" aria-hidden="true"></div>
+      <nav aria-label="本章各节"></nav>
+      <div class="related">
+        <button data-open="chapter-info">本章怎么学</button>
+        <button data-open="practice">练习与参考解</button>
+      </div>
+    </aside>
+    <main>
+      <div class="mobile">
+        <label for="choose" class="eyebrow" id="short"></label>
+        <select id="choose" aria-label="前往本章其他小节"></select>
+      </div>
+      <article class="lesson">
+        <div id="kicker" class="eyebrow"></div>
+        <h1 tabindex="-1"></h1>
+        <p id="lead"></p>
+        <div id="pre"></div>
+        <div id="quiz" class="quiz">
+          <div class="eyebrow">随手试一下</div>
+          <h3 id="question"></h3>
+          <div class="answers"></div>
+          <div class="reply" hidden>
+            <p role="status" class="comment"></p>
+            <div id="feedback"></div>
+            <button id="retry">重新想一遍</button>
+          </div>
+        </div>
+        <div id="post"></div>
+        <div id="practice"></div>
+        <div class="stop"><strong>学到这里就可以停</strong><p id="summary"></p></div>
+        <div class="actions">
+          <button id="previous">← 上一节</button>
+          <button id="finish">本节学完</button>
+          <button id="next">下一节 →</button>
+        </div>
+        <p class="save" role="status"></p>
+        <div class="related mobile">
+          <button data-open="chapter-info">本章怎么学</button>
+          <button data-open="practice">练习与参考解</button>
+        </div>
+        <div id="route"></div>
+        <p class="foot">用时只包含阅读和随堂判断。电脑实验与编程练习可以分次完成。</p>
+      </article>
+    </main>
+  </div>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="cap">
+      <button id="back" hidden>← 返回</button>
+      <strong id="panel-title"></strong>
+      <button id="close" aria-label="关闭窗口">关闭 ×</button>
+    </div>
+    <div id="material"></div>
+  </dialog>
+  <script id="book" type="application/json">COURSE_DATA</script>
+  <script>/*LOGIC*/</script>
+</body>
+</html>
