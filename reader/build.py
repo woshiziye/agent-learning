@@ -129,6 +129,8 @@ def parse_chapter(p, recordings):
     for idx, match in enumerate(matches):
         seq, name, minutes, lead = match.groups()
         loc = f"{path}#s{seq}"
+        topic, _, question_title = name.partition(" · ")
+        require(topic.strip() and question_title.strip(), loc + " topic and question")
         require(int(seq) == idx + 1, loc)
         stop = matches[idx+1].start() if idx+1 < len(matches) else len(source)
         body = source[match.end():stop].split("\n---\n")[0]
@@ -143,7 +145,8 @@ def parse_chapter(p, recordings):
         keys = EXERCISE.findall(body)
         uid = f"{number}.{seq}"
         units.append({
-            "id":uid, "anchor":loc, "chapter":number, "seq":int(seq), "title":name,
+            "id":uid, "anchor":loc, "chapter":number, "seq":int(seq),
+            "topic":topic, "title":question_title,
             "lead":lead, "minutes":int(minutes), "group":groups.get(seq,""),
             "pre":render(path,body[:q.start()]), "post":render(path,body[q.end():end.start()]),
             "question":MD.renderInline(question), "choices":[MD.renderInline(x) for _,x in options],
@@ -156,11 +159,43 @@ def parse_chapter(p, recordings):
                 runs=record(number) if recordings else [])
 
 
+def learning_path(chapters):
+    """Use the map's table order for navigation. A chapter can span several stages."""
+    source = read("学习地图.md")
+    headings = list(re.finditer(r"^## (\d+) · (.+)\n\n(.+)$", source, re.M))
+    rows = re.compile(
+        r"^\| \[(第 (\d+) 章(?: · (\d+)–(\d+) 节)?)\]\(([^)]+)\) \| ([^|]+) \| ([^|]+) \|$", re.M)
+    by_number = {c["number"]: c for c in chapters}
+    seen = set()
+    stages = []
+    for index, heading in enumerate(headings):
+        number, name, goal = heading.groups()
+        require(int(number) == index + 1, "学习地图.md stage " + number)
+        end = headings[index+1].start() if index+1 < len(headings) else len(source)
+        groups = []
+        for label, ch, start, stop, anchor, component, role in rows.findall(source, heading.end(), end):
+            chapter = require(by_number.get(int(ch)), label)
+            units = chapter["units"]
+            first, last = int(start or 1), int(stop or len(units))
+            require(1 <= first <= last <= len(units), label)
+            block = units[first-1:last]
+            require(block[0]["anchor"] == anchor, label + " link")
+            ids = [u["id"] for u in block]
+            require(seen.isdisjoint(ids), label + " overlaps another stage")
+            seen.update(ids)
+            groups.append(dict(label=label, component=component, role=role, ids=ids))
+        require(groups, "学习地图.md " + name)
+        stages.append(dict(number=int(number), name=name, goal=goal, groups=groups))
+    expected = {u["id"] for c in chapters for u in c["units"]}
+    require(seen == expected, f"学习地图.md missing {sorted(expected - seen)}")
+    return stages
+
+
 def collect(recordings=False):
     chapters = [parse_chapter(path,recordings) for path in sorted(ROOT.glob("docs/p*/[0-9][0-9].md"))]
     require([c["number"] for c in chapters] == list(range(1,len(chapters)+1)),"chapter order")
     pages = {}
-    for name in ["学习指南.md","progress.md","docs/p1/basics.md","security/threat-model.md",
+    for name in ["学习地图.md","学习指南.md","progress.md","docs/p1/basics.md","security/threat-model.md",
                  "labs/README.md","security/redteam/README.md", "reader/README.md"]:
         pages[name] = render(name,read(name))
     for pattern in ("docs/appendix/*.md","exercises/*/checklist.md","exercises/*/README.md"):
@@ -189,12 +224,13 @@ def collect(recordings=False):
         expect=re.findall(r'^## (\d+-\d+)(?: |$)',read(f'exercises/{c["number"]:02}/solution.md'),re.M)
         require(tasks==expect and len(tasks)==len(set(tasks)),c["path"]+" exercise order")
         for u in c["units"]:
-            require(f']({u["anchor"]})' in contents,u["anchor"]+" missing in 目录.md")
+            require(f'{u["topic"]} · {u["title"]}]({u["anchor"]})' in contents,
+                    u["anchor"]+" missing in 目录.md")
     fragments = [u[k] for u in all_sections for k in ("pre","post","feedback")]
     for content in list(pages.values()) + [c["overview"] for c in chapters] + fragments:
         for href in re.findall('data-link="([^"]+)"',content):
             require(html.unescape(href) in destinations,href)
-    return dict(chapters=chapters,pages=pages,code=code)
+    return dict(chapters=chapters,pages=pages,code=code,stages=learning_path(chapters))
 
 
 def build(output, recordings=False):

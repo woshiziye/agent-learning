@@ -32,6 +32,17 @@
       </div>
     </aside>
     <main>
+      <section class="position" aria-label="学习位置">
+        <button data-open="map" class="stage-banner">
+          <span id="stage-name"></span>
+          <span class="map-label">学习地图 ›</span>
+          <span class="track"><span id="stage-fill"></span></span>
+          <small id="stage-count"></small>
+        </button>
+        <button class="component" data-open="system">
+          <strong id="component"></strong><span id="role"></span>
+        </button>
+      </section>
       <div class="mobile">
         <label for="choose" class="eyebrow" id="short"></label>
         <select id="choose" aria-label="前往本章其他小节"></select>
@@ -54,6 +65,7 @@
         <div id="post"></div>
         <div id="practice"></div>
         <div class="stop"><strong>学到这里就可以停</strong><p id="summary"></p></div>
+        <div id="route"></div>
         <div class="actions">
           <button id="previous">← 上一节</button>
           <button id="finish">本节学完</button>
@@ -64,7 +76,6 @@
           <button data-open="chapter-info">本章怎么学</button>
           <button data-open="practice">练习与参考解</button>
         </div>
-        <div id="route"></div>
         <p class="foot">用时只包含阅读和随堂判断。电脑实验与编程练习可以分次完成。</p>
       </article>
     </main>

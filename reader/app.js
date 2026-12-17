@@ -5,6 +5,18 @@
   const book = JSON.parse($('#book').textContent);
   const units = book.chapters.flatMap(c => c.units);
   const sections = new Map(units.map(u => [u.id, u]));
+  const locationOf = new Map();
+  for (const stage of book.stages) {
+    stage.units = [];
+    for (const group of stage.groups) {
+      group.units = group.ids.map(id => sections.get(id));
+      stage.units.push(...group.units);
+      for (const id of group.ids) locationOf.set(id, {stage, group});
+    }
+  }
+  // The guide offers three alternative projects before the shared final assessment.
+  const projects = [20, 21, 22];
+  const projectName = n => '项目 ' + 'ABC'[projects.indexOf(n)];
   const routes = new Map(units.map(u => [u.anchor, u.id]));
   for (const c of book.chapters) routes.set(c.path, c.units[0].id);
   const parts = ['起步', '原理', '能力组件', '工程化与可靠性', '安全', '实战'];
@@ -13,7 +25,7 @@
   const panel = $('#panel'), material = $('#material');
   const esc = text => String(text).replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
-  const empty = () => ({resume: units[0].id, done: {}, answers: {}, tasks: {}});
+  const empty = () => ({resume: units[0].id, done: {}, answers: {}, tasks: {}, mode:'path', project:20});
   let state = empty(), persisted = false, current, chapter, stack = [];
   function save() {
     try {
@@ -25,6 +37,8 @@
     const old = JSON.parse(localStorage.getItem(storeKey));
     if (old) {
       if (sections.has(old.resume)) state.resume = old.resume;
+      if (old.mode === 'book') state.mode = 'book';
+      if (projects.includes(old.project)) state.project = old.project;
       for (const u of units) {
         if (old.done?.[u.id] === u.fingerprint) state.done[u.id] = u.fingerprint;
         const answer = old.answers?.[u.id];
@@ -43,8 +57,31 @@
   const runText = run => '<div class="terminal"><div class="tag">' + esc(run.command)
     + '</div><pre>' + esc(run.text) + '</pre></div>';
   const docDir = () => 'exercises/' + pad(current.chapter) + '/';
+  const inPath = u => !projects.includes(u.chapter) || u.chapter === state.project;
+  const readingOrder = () => state.mode === 'book' ? units :
+    book.stages.flatMap(s => s.units.filter(inPath));
+  const routeName = () => state.mode === 'book' ? '按章号读' : '按阶段学';
+  const partOfStage = stage => state.mode === 'book' ? stage.units : stage.units.filter(inPath);
+  const onProjectPath = stage => state.mode === 'path' && stage.units.some(u=>projects.includes(u.chapter));
+  const titleOf = u => u.id + '　' + u.topic;
+
+  function updateResume() {
+    const order = readingOrder();
+    const pos = order.indexOf(current);
+    const next = order.slice(pos+1).find(u=>!done(u)) || order.find(u=>!done(u));
+    state.resume = done(current) && next ? next.id : current.id;
+  }
 
   function navigation() {
+    const {stage, group} = locationOf.get(current.id);
+    const selected = partOfStage(stage);
+    const project = onProjectPath(stage) ? projectName(state.project)+' · ' : '';
+    $('#stage-name').textContent = '阶段 ' + stage.number + ' / ' + book.stages.length + '　' + stage.name;
+    $('#stage-fill').style.width = (100 * selected.filter(done).length / selected.length) + '%';
+    $('#stage-count').textContent = project + '已读 ' + percent(selected) + ' 节';
+    $('#component').textContent = group.component + ' ›';
+    $('#role').textContent = group.role;
+    $('.component').setAttribute('aria-label','在 Agent 系统中查看' + group.component + '。' + group.role);
     $('#part').textContent = parts[chapter.part - 1] + '　/　' + chapter.tag;
     $('#book-title').textContent = chapter.title.slice(chapter.tag.length+1);
     $('#short').textContent = chapter.title + '　·　' + percent(chapter.units);
@@ -53,19 +90,24 @@
     $('nav').innerHTML = chapter.units.map(u =>
       (u.group ? '<p class="group">' + esc(u.group) + '</p>' : '') +
       '<button data-go="' + u.id + '" aria-current="' + (current === u ? 'step' : 'false') +
-      '"><small>' + (done(u) ? '✓' : pad(u.seq)) + '</small><span>' + esc(u.title) +
+      '"><small>' + (done(u) ? '✓' : pad(u.seq)) + '</small><span>' + esc(u.topic) +
       '</span><small>' + u.minutes + ' 分</small></button>').join('');
     $('#choose').innerHTML = chapter.units.map(u => '<option value="' + u.id + '"' +
-      (u===current ? ' selected' : '') + '>' + (done(u) ? '✓ ' : '') + u.seq + '. ' +
-      esc(u.title) + '　' + u.minutes + ' 分钟</option>').join('');
+      (u===current ? ' selected' : '') + '>' + (done(u) ? '✓ ' : '') +
+      esc(titleOf(u)) + '　· ' + u.minutes + ' 分钟</option>').join('');
     $('#finish').setAttribute('aria-pressed', String(done(current)));
     $('#finish').textContent = done(current) ? '✓ 已学完' : '本节学完';
     const hint = done(current) && state.resume !== current.id ? '下次从 ' + state.resume + ' 继续。' : '';
     $('.save').textContent = hint + (persisted ? '学习记录保存在本机当前浏览器。' : '本次预览无法保存进度，请记下小节号。');
-    const pos = units.indexOf(current);
+    const order = readingOrder(), pos = order.indexOf(current), next = order[pos+1];
     $('#previous').disabled = pos === 0;
-    $('#next').textContent = pos===units.length-1 ? '看学习记录' :
-      current.seq===chapter.units.length ? '下一章 →' : '下一节 →';
+    $('#next').textContent = !next ? '看学习记录' :
+      next.chapter === current.chapter ? '下一节 →' : '去 ' + next.id + ' →';
+    $('#route').innerHTML = link('map', routeName() + ' ▾') +
+      '<span>' + (next ? '下一节　' + esc(titleOf(next)) : '已到最后一节') + '</span>';
+    if (current.id === '19.3' && state.mode === 'path') {
+      $('#route').innerHTML += link('projects','选择实战项目');
+    }
   }
 
   function reveal(pick) {
@@ -90,12 +132,11 @@
     if (panel.open) panel.close();
     current = u;
     chapter = book.chapters[current.chapter-1];
+    if (projects.includes(u.chapter)) state.project = u.chapter;
     state.resume = id;
     save();
-    document.title = current.id + ' ' + current.title + ' · Agent 工程与安全';
-    const group = chapter.units.slice(0,current.seq).reverse().find(x=>x.group)?.group;
-    $('#kicker').textContent = chapter.tag + ' / 第 ' + u.seq + ' 节　' + (group ? group+'　' : '') +
-      '约 ' + u.minutes + ' 分钟';
+    document.title = titleOf(current) + ' · Agent 工程与安全';
+    $('#kicker').textContent = titleOf(u) + '　·　约 ' + u.minutes + ' 分钟';
     $('h1').textContent = u.title;
     $('#lead').textContent = u.lead;
     $('#pre').innerHTML = u.pre;
@@ -125,15 +166,6 @@
         '<button data-degree="' + t + '">' + t + '°C</button>').join('') + '</div><div class="result"></div>';
       $('#feedback').prepend(temp);
       temperature(31);
-    }
-    $('#route').innerHTML = '';
-    if (u.seq===chapter.units.length) {
-      const shortcuts = {6:10,10:7,9:11,19:20,20:23,21:23};
-      const dest = shortcuts[u.chapter];
-      if (dest) {
-        const target = book.chapters[dest-1];
-        $('#route').innerHTML = '<span>按学习指南跳读</span>' + jump(firstUnfinished(target),target.title + ' →');
-      }
     }
     navigation();
     reveal(state.answers[id]?.pick);
@@ -173,11 +205,65 @@
     sync();
   }
 
+  function pathView() {
+    const {stage} = locationOf.get(current.id);
+    return '<div class="switch" role="group" aria-label="上一节和下一节的顺序">' +
+      ['path','book'].map((mode,i)=>'<button data-mode="'+mode+'" aria-pressed="'+
+        (state.mode===mode)+'">'+['按阶段学','按章号读'][i]+'</button>').join('')+'</div>'+
+      '<p class="muted">'+(state.mode==='path' ?
+        '按学习目标前进。学完检索先评估，再回到第四章学规划。实战任选一个项目，接着做第 23 章。' :
+        '按章号依次读完 23 章，包括所有实战项目。切换顺序会保留已读记录。')+'</p>'+
+      '<p class="here">当前　'+esc(titleOf(current))+'　'+link('system','查看系统结构 ›')+'</p>'+
+      book.stages.map(s=>{
+        const active = s === stage;
+        return '<details class="stage'+(active?' here-now':'')+'"'+(active?' open':'')+'>'+
+          '<summary><span>'+s.number+'　'+esc(s.name)+(active?' · 当前':'')+'</span>'+
+          '<small>'+percent(partOfStage(s))+' 节</small></summary><div class="detailbody">'+
+          '<p>'+esc(s.goal)+'</p>'+s.groups.map(g=>{
+            const ch=g.units[0].chapter, here=g.units.includes(current);
+            const chosen=projects.includes(ch) ? projectName(ch)+(state.mode==='path' && state.project===ch?'（当前选择）':'')+' · ' : '';
+            return '<button class="segment" data-go="'+(here?current.id:firstUnfinished(g).id)+'"'+
+              (here?' aria-current="step"':'')+'><span>'+esc(g.label)+'　'+esc(chosen+g.component)+
+              '</span><small>'+percent(g.units)+' 节</small><span>'+esc(g.role)+'</span></button>';
+          }).join('')+'</div></details>';
+      }).join('')+
+      (state.mode==='path'?'<p class="muted">第 7 阶段只统计当前选择的项目与第 23 章。打开其他项目即可切换，所有项目的记录都保留。</p>':'')+
+      link('progress','查看已读和动手进度 ›');
+  }
+
+  function systemView() {
+    const {group} = locationOf.get(current.id);
+    const blocks = [
+      ['整理输入','把用户的新问题、上次查过的告警号和相关手册放进这次请求。',[5,6]],
+      ['决定下一步','模型可以直接回答，也可以提出工具请求。程序控制循环何时继续或停止。',[1,2,9]],
+      ['检查并执行','程序检查参数和权限，执行获准的操作，把结果写回消息列表，回到第一步。',[3,15]],
+      ['组织复杂任务','需要多个步骤时，决定先后顺序、助手分工和外部工具的接入方式。',[4,7,8]],
+      ['评估与运行保障','从整条调用记录判断效果、定位失败，决定是否重试、发布或回退。',[10,11,12,18]],
+      ['贯穿各环节的安全措施','识别不可信资料，保护敏感字段，检查工具来源。执行前还要核对授权。',[13,14,16,17,19]],
+      ['把组件组装成应用','用告警、代码审查或工单完成一项独立需求，检查真实的业务结果。',[20,21,22,23]]
+    ];
+    return '<p class="here">你在<b>'+esc(group.component)+'</b>学习「'+esc(current.topic)+'」。'+
+      esc(group.role)+'</p><h3>一次请求如何运行</h3>'+
+      blocks.map(([label,why,numbers],i)=>
+        (i===3?'<h3>哪些能力支持整个循环</h3>':'')+
+        '<section class="system-part'+(numbers.includes(current.chapter)?' here-now':'')+'">'+
+        '<strong>'+(i<3?(i+1)+'　':'')+esc(label)+'</strong><p>'+esc(why)+'</p>'+
+        numbers.map(n=>{
+          const c=book.chapters[n-1], here=n===current.chapter;
+          return '<button data-go="'+(here?current:firstUnfinished(c)).id+'"'+(here?' aria-current="step"':'')+'>'+
+            n+' · '+esc(locationOf.get(c.units[0].id).group.component)+(here?'（当前）':'')+'</button>';
+        }).join('')+'</section>').join('')+link('map','查看七个学习阶段 ›');
+  }
+
   function contents(search='') {
     const query=search.trim().toLowerCase();
     let out='',last=0;
     for (const c of book.chapters) {
-      const list=c.units.filter(u=>[c.title,u.id,u.title,u.lead,u.group,...u.tasks.flat()].join(' ').toLowerCase().includes(query));
+      const list=c.units.filter(u=>{
+        const {stage, group}=locationOf.get(u.id);
+        return [c.title,u.id,u.topic,u.title,u.lead,u.group,stage.name,group.component,...u.tasks.flat()]
+          .join(' ').toLowerCase().includes(query);
+      });
       if (!list.length) continue;
       if (last!==c.part) {
         last=c.part;
@@ -186,21 +272,38 @@
       out+='<details'+(query||c===chapter?' open':'')+'><summary>'+esc(c.title)+
         '<small>'+percent(c.units)+'</small></summary><div class="detailbody index-list">'+list.map(u=>
           (u.group?'<div class="group">'+esc(u.group)+'</div>':'')+
-          jump(u,(done(u)?'✓ ':'')+u.id+'　'+u.title+'　· '+u.minutes+' 分钟')).join('')+'</div></details>';
+          '<button class="jump topic" data-go="'+u.id+'"'+(u===current?' aria-current="step"':'')+'>'+
+          (done(u)?'✓ ':'')+esc(titleOf(u))+'　· '+u.minutes+' 分钟<small>'+esc(u.title)+'</small></button>'
+        ).join('')+'</div></details>';
     }
     $('#results').innerHTML=out || '<p>没有匹配的标题。试试“工单”、章节号或练习号。</p>';
   }
   function openPage(key, remember=true) {
     if (key==='目录.md'||key==='README.md') key='index';
+    if (key==='学习地图.md') key='map';
     if (routes.has(key)) return go(routes.get(key));
     if (remember && panel.open) stack.push([panel.dataset.key,panel.scrollTop]);
     if (!panel.open) stack=[];
     panel.dataset.key=key;
     $('#back').hidden=!stack.length;
     let title='随课资料', content='';
-    if (key==='index') {
+    if (key==='projects') {
+      title='选择实战项目';
+      content='<p>任选一个项目，完成后进入第 23 章。切换项目会保留已读和动手记录。</p>'+
+        '<div class="index-list">'+projects.map(n=>{
+          const c=book.chapters[n-1];
+          return jump(firstUnfinished(c), c.title+'　'+percent(c.units)+' 节');
+        }).join('')+'</div>';
+    } else if (key==='map') {
+      title='学习地图';
+      content=pathView();
+    } else if (key==='system') {
+      title='Agent 系统结构';
+      content=systemView();
+    } else if (key==='index') {
       title='全书目录';
-      content='<input id="find" type="search" aria-label="搜索章节" placeholder="按标题、章节号或练习号查找"><div id="results"></div>';
+      content=link('map','学习地图 ›')+'　'+link('system','系统结构 ›')+
+        '<input id="find" type="search" aria-label="搜索章节" placeholder="搜知识点、问题、章节号或练习号"><div id="results"></div>';
     } else if (key==='library') {
       title='查资料';
       const files=['学习指南.md','docs/p1/basics.md','labs/README.md','docs/appendix/A.md',
@@ -209,14 +312,28 @@
       content='<div class="index-list">'+files.map((f,i)=>link(f,labels[i])).join('')+'</div>';
     } else if (key==='progress') {
       title='学习记录';
+      const {stage} = locationOf.get(current.id);
       const todo=units.filter(u=>state.answers[u.id]&&state.answers[u.id].pick!==u.key);
       const count=units.flatMap(u=>u.tasks).length;
-      content='<h2>已读 '+percent(units)+' 节</h2><p>已动手 '+Object.values(state.tasks).filter(Boolean).length+' / '+count+' 题。阅读和动手分开记录。</p>'+
-        '<div class="index-list">'+jump(sections.get(state.resume),'接着读 '+state.resume+' →')+
+      const order=readingOrder();
+      const complete=order.every(done);
+      content='<h2>'+routeName()+' · 已读 '+percent(order)+' 节</h2>'+
+        (complete?'<p class="here">这条路线已经读完。可以用各阶段的任务检验一下，哪些部分能独立完成。</p>':'')+
+        '<p>全书已读 '+percent(units)+' 节，已动手 '+Object.values(state.tasks).filter(Boolean).length+
+        ' / '+count+' 题。全书统计包含三个项目。</p>'+
+        '<h3>当前阶段 '+stage.number+' · '+esc(stage.name)+'</h3><p>'+esc(stage.goal)+'</p>'+
+        '<div class="index-list">'+(complete?'':jump(sections.get(state.resume),'接着读 '+titleOf(sections.get(state.resume))+' →'))+
+        link('map','查看学习地图与阶段目标')+
         link('progress.md','如何记录一次实验')+'</div><h3>可以再想想</h3><div class="index-list">'+
-        (todo.map(u=>jump(u,u.id+' '+u.title)).join('')||'暂时没有答错的随堂题。')+'</div>'+
-        '<h3>各章进度</h3><div class="index-list">'+book.chapters.map(c=>
+        (todo.map(u=>jump(u,titleOf(u)+' · '+u.title)).join('')||'暂时没有答错的随堂题。')+'</div>'+
+        '<h3>阶段阅读进度</h3><div class="index-list">'+book.stages.map(s=>{
+          const list=partOfStage(s);
+          const scope=onProjectPath(s)?'（'+projectName(state.project)+' 和验收）':'';
+          return jump(list.find(u=>!done(u))||list[0], s.number+'　'+s.name+scope+'　'+percent(list)+' 节');
+        }).join('')+'</div>'+
+        '<details><summary>各章进度（含全部项目）</summary><div class="detailbody index-list">'+book.chapters.map(c=>
           jump(firstUnfinished(c),c.title+'　'+percent(c.units))).join('')+'</div>'+
+        '</details>'+
         '<p class="muted">'+(persisted?'记录只保存在本机当前浏览器。在其他设备、移动文件或清除存储后，进度可能无法恢复。':'当前环境禁用存储，关闭页面后记录会消失。')+'</p>'+
         '<button id="reset">清除全书的本地记录</button><div id="confirm" hidden>同时清除答题和学习记录？ <button id="yes">确认清除</button> <button id="no">取消</button></div>';
     } else if (key==='practice') {
@@ -228,7 +345,7 @@
     } else if (key==='chapter-info') {
       title=chapter.title;
       content=chapter.overview+'<div class="index-list">'+
-        chapter.units.map(u=>jump(u,u.id+'　'+u.title+'　· '+u.minutes+' 分钟')).join('')+
+        chapter.units.map(u=>jump(u,titleOf(u)+'　· '+u.minutes+' 分钟')).join('')+
         link('学习指南.md','查看推荐的学习顺序')+link(docDir()+'checklist.md','查看本章自检清单')+'</div>';
     } else if (key==='lab') {
       title=chapter.tag+' · 本章实验';
@@ -261,20 +378,25 @@
     const data=button.dataset;
     if(data.link||data.open){e.preventDefault();openPage(data.link||data.open);return;}
     if(data.go){go(data.go);return;}
+    if(data.mode){
+      state.mode=data.mode;
+      updateResume();save();navigation();openPage('map',false);
+      $('.switch [aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
     if(data.degree){temperature(+data.degree);return;}
     if(data.task){state.tasks[data.task]=!state.tasks[data.task];save();taskLabel(button);return;}
     if(data.pick!==undefined){
       state.answers[current.id]={stamp:current.fingerprint,pick:+data.pick};
       save();reveal(+data.pick);return;
     }
-    const pos=units.indexOf(current);
+    const order=readingOrder(), pos=order.indexOf(current);
     switch(button.id){
-      case 'previous': if(pos>0)go(units[pos-1].id);break;
-      case 'next': if(pos+1<units.length)go(units[pos+1].id);else openPage('progress');break;
+      case 'previous': if(pos>0)go(order[pos-1].id);break;
+      case 'next': if(pos+1<order.length)go(order[pos+1].id);else openPage('progress');break;
       case 'finish': {
         if(done(current)) delete state.done[current.id];else state.done[current.id]=current.fingerprint;
-        const next=units.slice(pos+1).find(u=>!done(u))||units.find(u=>!done(u));
-        state.resume=done(current)&&next?next.id:current.id;
+        updateResume();
         save();navigation();break;
       }
       case 'retry':

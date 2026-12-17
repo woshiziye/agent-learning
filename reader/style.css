@@ -41,7 +41,16 @@ nav button:hover { background:#f4f7f3 }
 nav button[aria-current=step] { background:#e5f4ec; color:#055c48; font-weight:640 }
 nav small { font:11px/1.5 var(--mono); white-space:nowrap; color:var(--teal) }
 .related { gap:22px; margin-top:21px; border-top:1px solid var(--line); padding-top:18px; font-size:14px }
-.lesson { padding:49px 0 0 }
+.position { margin-top:42px; border-block:1px solid var(--line) }
+.stage-banner { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 15px; align-items:center; width:100%; padding:14px 0 0; text-align:left; font-size:15px; font-weight:650 }
+.map-label,#stage-count { text-align:right; font-weight:500; font-size:13px }
+.track { background:#e2ece7; height:5px; border-radius:9px; overflow:hidden }
+#stage-fill { display:block; background:var(--teal); height:100%; border-radius:9px }
+.component { display:block; width:100%; color:var(--muted); font-size:14px; text-align:left; padding:8px 0 14px; line-height:1.65 }
+.component strong { color:var(--teal); padding-right:10px; white-space:nowrap }
+.component:hover strong,.stage-banner:hover .map-label { text-decoration:underline }
+.lesson { padding:26px 0 0 }
+#kicker { font-size:16px }
 h1,#material h1,#material h2 { font-family:"Songti SC","Noto Serif CJK SC","SimSun",serif; font-weight:700; line-height:1.38; letter-spacing:.012em; text-wrap:pretty }
 h1 { font-size:clamp(30px,3.3vw,42px); margin:8px 0 14px; outline:none !important }
 #lead { font-size:16px; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:22px; margin:4px 0 26px }
@@ -98,7 +107,7 @@ details[open]>summary::before { content:"−" }
 .detailbody { padding:1px 18px 6px; font-size:16px }
 .detailbody h4 { margin-top:18px }
 .records { border-style:dashed }
-#practice .flag { font-size:14px; padding:7px 12px; background:var(--green); border:1px solid var(--line); border-radius:6px; margin:4px 8px 0 0 }
+#practice .flag { font-size:14px; padding:7px 12px; background:var(--pale); border:1px solid var(--line); border-radius:6px; margin:4px 8px 0 0 }
 .flag[aria-pressed=true] { font-weight:650; background:#e1f4e8 !important }
 .stop { margin-top:29px; border-top:1px solid var(--line); padding-top:21px }
 .stop p { margin-top:7px }
@@ -107,8 +116,9 @@ details[open]>summary::before { content:"−" }
 #finish { background:var(--teal); color:white; padding-inline:22px; min-width:116px }
 #finish[aria-pressed=true] { color:var(--teal); background:#e0f1e7 }
 .save,.foot { margin:6px 0; text-align:center }
-#route { font-size:14px; text-align:center; margin:12px 0 }
-#route span { color:var(--muted); margin-right:10px }
+#route { display:flex; flex-wrap:wrap; gap:4px 15px; align-items:center; border-top:1px solid var(--line); padding-top:12px; font-size:14px }
+#route span { color:var(--muted) }
+#route button { padding:6px 0 }
 select,#find { font-family:inherit; display:block; border-radius:7px; border:1px solid #b8d0c6; background:white; margin-top:6px; color:var(--ink); padding:10px 12px; font-size:16px; width:100%; min-width:0 }
 .terminal { margin:16px 0; background:#f2f6f4; border-radius:8px }
 .terminal pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; padding-top:4px; max-height:52vh }
@@ -122,7 +132,30 @@ dialog::backdrop { background:#142c3873 }
 #material #find { margin-bottom:18px }
 .index-list { display:flex; flex-direction:column; align-items:stretch }
 .index-list .jump,.index-list .link { display:block; padding:10px 4px; font-size:15px; text-align:left }
-.index-list .jump:hover,.index-list .link:hover { background:var(--green) }
+.index-list .jump:hover,.index-list .link:hover { background:var(--pale) }
+.index-list .topic { font-weight:600 }
+.index-list .topic small { display:block; font-weight:400; font-size:14px; margin-top:2px }
+.index-list .topic[aria-current=step] { padding-left:8px; background:var(--pale) }
+.switch { display:flex; gap:4px; padding:4px; background:#edf3ef; border-radius:9px }
+.switch button { flex:1; font-size:15px; padding:9px 4px; border-radius:6px }
+.switch button[aria-pressed=true] { background:var(--teal); color:white; font-weight:600 }
+.here { background:var(--pale); font-size:15px; padding:12px 14px; border-radius:6px }
+.here b { padding-inline:5px; color:var(--teal) }
+.here .link { text-decoration:underline; text-underline-offset:3px }
+.here-now { border-color:#83b6a7 }
+.stage summary { gap:8px }
+.stage summary span { flex:1 }
+.stage .detailbody p { font-size:15px }
+.segment { display:grid; gap:4px 9px; grid-template-columns:1fr auto; width:100%; padding:12px 6px; text-align:left; border-top:1px solid var(--line); font-size:15px }
+.segment span:first-child { font-weight:650 }
+.segment span:last-child { grid-column:1/-1; color:var(--muted); font-size:14px; line-height:1.7 }
+.segment:hover,.segment[aria-current=step] { background:var(--pale) }
+.segment[aria-current=step] { padding-left:10px; border-left:3px solid var(--teal) }
+.system-part { border-left:3px solid var(--line); padding:6px 0 6px 15px; margin:13px 0 }
+.system-part.here-now { border-color:var(--teal); background:var(--pale) }
+.system-part p { color:var(--muted); font-size:14px; margin:3px 0 6px }
+.system-part button { margin:3px 6px 3px 0; padding:7px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px }
+.system-part button[aria-current=step] { background:var(--teal); color:white }
 .row { display:flex; align-items:baseline; justify-content:space-between; gap:15px; border-bottom:1px solid var(--line) }
 .row .link { flex:none }
 .row .jump { color:var(--ink) }
@@ -131,14 +164,22 @@ dialog::backdrop { background:#142c3873 }
   .bar { padding:0 24px; min-height:56px }
   aside { display:none }
   .layout { display:block; padding:0 24px 40px; max-width:750px }
-  .mobile { display:block !important; margin:22px 0 0 }
+  .position { margin-top:0; border-top:0 }
+  .mobile { display:block !important; margin:14px 0 0 }
+  #kicker { display:none }
   .related.mobile { display:flex !important; justify-content:center }
-  .lesson { padding-top:25px }
+  .lesson { padding-top:10px }
   h1 { font-size:32px }
 }
 @media (max-width:620px) {
   html { font-size:16px }
   .layout { padding-inline:17px }
+  .stage-banner { padding-top:12px; font-size:14px; gap:3px 8px }
+  .component { font-size:13px; padding:6px 0 11px }
+  #stage-count { font-size:12px }
+  #choose { text-overflow:ellipsis; max-width:100% }
+  .stage summary { padding:11px 9px; font-size:14px; gap:6px }
+  .segment span:first-child { font-size:14px }
   .brand { font-size:14px; gap:10px }
   .bar { padding:11px 17px; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:14px }
   .toolbar { order:3; flex-basis:100%; justify-content:space-between; margin:2px 0 0; font-size:13px }

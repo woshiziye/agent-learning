@@ -1,4 +1,4 @@
-# 第二章 用一次天气查询看懂 Agent 循环
+# 第二章 Agent 运行循环与停止条件
 
 [回到正文](../../docs/p2/02.md) · [自检清单](checklist.md) · [全部参考解](solution.md)
 

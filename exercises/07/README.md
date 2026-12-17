@@ -1,4 +1,4 @@
-# 第七章 多 Agent 架构
+# 第七章 多 Agent 分工与任务交接
 
 [回到正文](../../docs/p3/07.md) · [自检清单](checklist.md) · [全部参考解](solution.md)
 

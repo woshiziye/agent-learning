@@ -24,10 +24,31 @@ class CourseTests(unittest.TestCase):
                 with self.subTest(section=unit["id"]):
                     self.assertGreater(unit["minutes"], 0)
                     self.assertIn(unit["title"], index)
+                    self.assertIn(unit["topic"] + " · " + unit["title"], index)
                     self.assertEqual(source.count(f'<a id="s{unit["seq"]}"></a>'), 1)
                     self.assertTrue(unit["choices"][unit["key"]])
                     for field in ("pre", "question", "feedback", "close"):
                         self.assertTrue(unit[field].strip(), field)
+
+    def test_learning_path(self):
+        stages = self.data["stages"]
+        self.assertEqual([s["number"] for s in stages], list(range(1, 8)))
+        groups = [g for s in stages for g in s["groups"]]
+        for group in groups:
+            self.assertTrue(group["role"] and group["component"])
+        path = [key for g in groups for key in g["ids"]]
+        self.assertCountEqual(path, [u["id"] for c in self.chapters for u in c["units"]])
+        for before, after in [("4.2","5.1"), ("6.7","10.1"), ("10.3","4.3"),
+                              ("4.5","7.1"), ("9.5","11.1")]:
+            self.assertEqual(path[path.index(before) + 1], after)
+
+    def test_map_rejects_duplicate_or_missing_lessons(self):
+        source = build.read("学习地图.md")
+        for text in ["1–3 节", "1–1 节"]:
+            with self.subTest(change=text), patch.object(
+                    build, "read", return_value=source.replace("1–2 节", text)):
+                with self.assertRaises(ValueError):
+                    build.learning_path(self.chapters)
 
     def test_each_question_links_its_own_answer(self):
         for chapter in self.chapters:
