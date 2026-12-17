@@ -186,7 +186,7 @@ SCHEMAS = {
 
 
 class ToolRegistry:
-    """工具注册表：对外提供 schema 列表，对内负责调用与错误兜底。"""
+    """工具注册表：向模型说明可用工具和参数格式，并在调用失败时返回错误信息。"""
 
     def __init__(self, funcs, schemas=None):
         self.funcs = dict(funcs)

@@ -25,7 +25,7 @@ class LoopTests(unittest.TestCase):
         self.assertEqual((answer, self.reg.call_log), ("你好", []))
 
     def test_observation(self):
-        # 没有预填最终答案。若没有回灌，第二轮拿不到真实温度。
+        # 没有预填最终答案。只有写入工具结果，第二轮才能读到查询返回的温度。
         model = MockLLM()
         answer, history = run_agent("北京天气", model, self.reg)
         self.assertIn("19", answer)

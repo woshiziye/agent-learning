@@ -17,7 +17,9 @@
 可量化收益：处置 Agent 的凭证泄露面从"日志读 + 工单写"缩小到"仅工单写"，
 凭证数量 2 -> 1；横向往来增加约 400ms 延迟。
 
-## 7-2 工具裁剪
+## 7-2 只给专家完成任务需要的工具
+
+下面假定 `all_tools` 已经只包含主管可以委派、当前任务需要的工具。函数再按角色权限过滤，并排除必须单独审批的工具。
 
     def tools_for(role, all_tools, policy):
         allowed = set(policy.role_tool_allowlist.get(role, []))
@@ -99,7 +101,7 @@
 
 最后这条校验是重点：让"上游把注入伪装成可信结论"这件事在**交接层**就被拦下。
 
-## 7-4 防乒乓与上限
+## 7-4 防止反复转交和资源耗尽
 
     class HandoffGuard:
         def __init__(self, max_handoffs, max_steps, max_cost_usd):
@@ -117,7 +119,7 @@
             if self.handoffs >= self.max_handoffs:
                 return False, "达到最大交接次数"
             if to in self.visited:
-                return False, "禁止回退到已访问的 Agent（防乒乓）"
+                return False, "禁止回退到已访问的 Agent（防止循环转交）"
             return True, ""
 
         def on_handoff(self, frm, to):
@@ -131,7 +133,7 @@
                 return "达到成本上限"
             return None
 
-优雅终止的返回结构：
+达到上限时，保留已完成的结果并说明原因：
 
     {
       "status": "halted",
@@ -182,9 +184,7 @@
             + "\n".join(blocks)
         )
 
-回答"哪个是兜底"：**工具裁剪是兜底**。
-扫描器会漏（改写、多语言、编码混淆），提示词声明是软约束（模型不保证遵守），
-只有"工具不存在/没权限"是**结构性**的 —— 它不依赖模型听话。
+即使扫描器没有识别出文档中的指令，工具注册表仍可拒绝未授权的调用。验证时要检查实际执行记录，仅看模型是否回答“已拒绝”还不够。
 
 ## 7-6 审计设计
 
@@ -205,7 +205,7 @@
       "prompt_version": "disposer@2026-12-05"
     }
 
-1. **`parent_span_id`**：把一次任务里的所有 Agent span 串成树。
+1. **`parent_span_id`**：记录触发当前操作的上一步。例如 `sp_0031` 是建单操作，查它的 `parent_span_id` 就能找到是谁在 `sp_0017` 请求建单。
    没有它，多 Agent 的调用链是断裂的，事后只能看到一堆平铺日志，
    无法回答"这个删除操作是哪条决策链导致的"。
 2. **摘要而不是原文**：`tool_args` 里常有口令、token、患者信息、身份证号。
@@ -222,4 +222,4 @@
 
 ---
 
-上一章：[第六章 RAG 的正确姿势](../../docs/p3/06.md) ｜ 下一章：[第八章 框架与协议](../../docs/p3/08.md)
+上一章：[第六章 用检索增强生成（RAG）回答问题](../../docs/p3/06.md) ｜ 下一章：[第八章 框架与协议](../../docs/p3/08.md)

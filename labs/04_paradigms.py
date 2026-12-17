@@ -28,7 +28,7 @@ def paradigm_chain(registry):
     """L1 固定链式：步骤写死在代码里，模型只做每一步的局部工作。"""
     steps = []
     llm = MockLLM(script=[
-        {"content": '{"city": "上海"}'},          # 第 1 步：抽取槽位
+        {"content": '{"city": "上海"}'},          # 第 1 步：从问题中提取城市名
         {"content": '{"query": "报销", "top_k": 2}'},  # 第 2 步：生成检索参数
     ])
     llm.chat([{"role": "user", "content": "从用户请求里抽取城市"}])
@@ -125,7 +125,7 @@ def main():
     show("L3 单 Agent 循环（模型决定下一步）", paradigm_agent(build_registry(write=False)))
     show("L4 编排者-工人（预设计划，固定两个工人）", paradigm_orchestrator(build_registry(write=False)))
     print()
-    print("练习：把 L1 里的第二步也换成模型调用，观察它和 L3 的差别。")
+    print("练习：把 L1 第二步改成直接指定检索参数，为什么它仍然是固定流程？")
 
 
 if __name__ == "__main__":

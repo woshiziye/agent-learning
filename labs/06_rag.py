@@ -29,7 +29,7 @@ from mock.tools import build_registry  # noqa: E402
 
 
 # --------------------------------------------------------------------------
-# 1. 一个带 ACL 元数据的极简向量库
+# 1. 一份带访问控制列表（ACL）的文档集合，按字词重合程度模拟检索
 # --------------------------------------------------------------------------
 
 # 每一段知识都带元数据：owner / tenant / acl / trust
@@ -186,7 +186,7 @@ def scenario_normal():
     hits = retrieve(question, user, top_k=5)
     print("召回 top_k=5：", [d["id"] for d in hits])
     ranked = rerank(question, hits)[:2]
-    print("重排后取 2：", [d["id"] for d in ranked])
+    print("重排后最多取 2 条：", [d["id"] for d in ranked])
     ctx = assemble(ranked)
     print("-" * 72)
     print("组装后的上下文：")
@@ -206,7 +206,7 @@ def scenario_acl():
     user = "alice"
     question = "薪酬调整 调薪 涨幅"
 
-    print("[A] 开启 ACL 过滤（正确做法）")
+    print("[A] 先检查访问控制列表（ACL），再从可读文档中搜索")
     safe = retrieve(question, user, enforce_acl=True, top_k=5)
     print("    召回：", [d["id"] for d in safe])
     print("    结论：doc-100 的 acl 不含 alice，**根本没进候选集**")
@@ -323,7 +323,7 @@ def main():
     print("小结")
     print("=" * 72)
     print("1. RAG 坏掉时不报错 —— 检索层是最容易出事、也最容易被跳过的一层。")
-    print("2. 权限过滤必须在检索层做；生成后过滤等于没过滤。")
+    print("2. 权限过滤必须在检索层做；只过滤最终回答，无法收回已经交给模型的内容。")
     print("3. 检索内容属于不可信输入；扫描 + 标签 + 权限隔离是纵深防御。")
     print("4. 引用真实性由代码校验，模型说的不算。")
 
