@@ -1,6 +1,7 @@
 """Check the reader against the same files a learner opens on GitHub."""
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -59,7 +60,36 @@ class CourseTests(unittest.TestCase):
                         target = directory + "solution.md#ex-" + key
                         self.assertIn(f'data-link="{target}"', unit["pre"] + unit["post"])
                         self.assertIn(f"<h2>{key}", self.data["pages"][target])
+                        self.assertIn(f'data-link="{unit["anchor"]}"', self.data["pages"][target])
                         self.assertIn(f'data-link="{unit["anchor"]}"', self.data["pages"][directory + "README.md"])
+
+    def test_source_walkthroughs(self):
+        for chapter in self.chapters:
+            for unit in chapter["units"]:
+                parts = [unit["feedback"]] + [
+                    self.data["pages"][f'exercises/{chapter["number"]:02}/solution.md#ex-{k}']
+                    for k, _ in unit["tasks"]
+                ]
+                for part in parts:
+                    with self.subTest(section=unit["id"]):
+                        links = re.findall('data-link="([^"]+)"', part)
+                        self.assertTrue(any(h in self.data["excerpts"] for h in links))
+        for key, span in self.data["excerpts"].items():
+            lines = self.data["code"][span["path"]].splitlines()
+            self.assertTrue(any(line.strip() for line in lines[span["first"]-1:span["last"]]), key)
+
+    def test_bad_source_ranges(self):
+        for fragment in ("L0-L1", "L2-L1", "L1-L3"):
+            with self.subTest(fragment=fragment), self.assertRaises(ValueError):
+                build.code_excerpt("a.py#" + fragment, {"a.py": "one\ntwo\n"})
+
+    def test_source_notes_do_not_invalidate_quiz_choices(self):
+        source = build.read("docs/p1/01.md")
+        quiz = build.QUIZ.search(source)[0]
+        previous = quiz.partition("\n\n> ")[0] + "\n\n</details>"
+        stamp = build.quiz_stamp(build.QUIZ.search(quiz))
+        self.assertEqual(stamp, build.quiz_stamp(build.QUIZ.search(previous)))
+        self.assertNotEqual(stamp, build.quiz_stamp(build.QUIZ.search(quiz.replace("选 A。", "选 B。"))))
 
     def test_build_without_executing_labs(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(build.subprocess, "run") as run:

@@ -357,6 +357,13 @@
         '<h3>配套源码</h3><div class="index-list">'+Object.keys(book.code).filter(f=>
           f===chapter.lab||f.startsWith('labs/'+pad(chapter.number)+'_')||!/^labs\/\d\d_/.test(f))
           .map(f=>link(f,f)).join('')+'</div>';
+    } else if (Object.hasOwnProperty.call(book.excerpts,key)) {
+      const {path,first,last} = book.excerpts[key];
+      const lines = book.code[path].split('\n').slice(first-1,last);
+      title='相关代码 · 第 '+first+'–'+last+' 行';
+      content='<p class="excerpt-file"><code>'+esc(path)+'</code>'+link(path,'查看完整文件')+'</p>'+
+        '<pre class="excerpt"><code>'+lines.map((text,i)=>
+          '<span data-line="'+(first+i)+'">'+esc(text)+'</span>').join('\n')+'</code></pre>';
     } else if (Object.hasOwnProperty.call(book.pages,key)) {
       title=key.includes('/solution.md')?'练习参考解':'随课资料';
       content=book.pages[key];

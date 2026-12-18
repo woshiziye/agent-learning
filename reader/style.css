@@ -72,6 +72,11 @@ code,pre { font-family:var(--mono) }
 :not(pre)>code { font-size:.87em; padding:.12em .28em; background:#edf2f1; border-radius:4px; color:#1d4753; line-height:1.5 }
 pre { background:#f2f6f4; border-radius:8px; padding:16px 19px; margin:16px 0; color:#19404a; max-width:100%; overflow:auto; tab-size:4; font-size:14px; line-height:1.72 }
 .tabwrap { overflow:auto; margin:18px 0; max-width:100% }
+.excerpt-file { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between }
+.excerpt-file button { font-size:14px; text-decoration:underline; text-underline-offset:4px }
+pre.excerpt { margin-top:0; padding:12px 8px; font-size:13px; white-space:normal; overflow-wrap:anywhere }
+.excerpt [data-line] { display:block; min-height:1.72em; position:relative; padding-left:4ch; white-space:pre-wrap }
+.excerpt [data-line]::before { content:attr(data-line); position:absolute; left:0; width:3ch; color:var(--muted); text-align:right; user-select:none }
 table { border-collapse:collapse; border-spacing:0; width:100%; font-size:15px; line-height:1.72; text-align:left }
 th,td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; min-width:5em }
 th { background:#ebf3ee; color:#254b42; font-size:14px }

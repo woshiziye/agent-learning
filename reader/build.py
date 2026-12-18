@@ -113,6 +113,26 @@ def file_id(p):
     return p.relative_to(ROOT).as_posix()
 
 
+def code_excerpt(href, code):
+    """GitHub line links can also be followed in a file:// reader."""
+    match = re.fullmatch(r'(.+\.py)#L(\d+)-L(\d+)', href)
+    if not match:
+        return None
+    path, start, end = match.groups()
+    first, last = int(start), int(end)
+    require(path in code and 1 <= first <= last <= len(code[path].splitlines()), href)
+    return dict(path=path, first=first, last=last)
+
+
+def quiz_stamp(match):
+    # Keep the previous stamp when a source walkthrough is added to an answer.
+    # The walkthrough is a final blockquote; the question, key and reasoning still count.
+    core = match[0].partition("\n\n> ")[0]
+    if core != match[0]:
+        core += "\n\n</details>"
+    return hashlib.sha256(core.encode()).hexdigest()[:16]
+
+
 def parse_chapter(p, recordings):
     path = file_id(p)
     number = int(p.stem)
@@ -152,7 +172,7 @@ def parse_chapter(p, recordings):
             "pre":render(path,body[:q.start()]), "post":render(path,body[q.end():end.start()]),
             "question":MD.renderInline(question), "choices":[MD.renderInline(x) for _,x in options],
             "key":ord(answer)-65, "feedback":render(path,why), "close":MD.renderInline(end[1]),
-            "fingerprint":hashlib.sha256(q[0].encode()).hexdigest()[:16],
+            "fingerprint":quiz_stamp(q),
             "tasks":keys,
         })
     return dict(path=path,number=number,part=int(p.parent.name[1:]),title=title,tag=tag,
@@ -228,10 +248,14 @@ def collect(recordings=False):
             require(f'{u["topic"]} · {u["title"]}]({u["anchor"]})' in contents,
                     u["anchor"]+" missing in 目录.md")
     fragments = [u[k] for u in all_sections for k in ("pre","post","feedback")]
+    excerpts = {}
     for content in list(pages.values()) + [c["overview"] for c in chapters] + fragments:
         for href in re.findall('data-link="([^"]+)"',content):
-            require(html.unescape(href) in destinations,href)
-    return dict(chapters=chapters,pages=pages,code=code,stages=learning_path(chapters))
+            href = html.unescape(href)
+            if href not in destinations:
+                excerpts[href] = require(code_excerpt(href, code), href)
+    return dict(chapters=chapters,pages=pages,code=code,excerpts=excerpts,
+                stages=learning_path(chapters))
 
 
 def build(output, recordings=False):

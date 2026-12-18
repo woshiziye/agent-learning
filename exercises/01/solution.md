@@ -4,6 +4,10 @@
 
 ## 1-1 换个问法，程序还会查吗？
 
+[回到 1.1 · 工具的用途](../../docs/p1/01.md#s1)
+
+运行 [01_messages.py](../../labs/01_messages.py#L9-L16) 时，`MockLLM()` 没有预设回复。[chat](../../labs/mock/llm.py#L53-L60) 会进入 [_heuristic 的关键词分支](../../labs/mock/llm.py#L109-L122)。下表把两种判断并排放好。第二列问人想要什么，第三列问这段代码会做什么。
+
 | 输入 | 任务 | 规则的决定 |
 |---|---|---|
 | 上海现在多少度？ | 需要最新气温 | 没有“天气”二字，没查 |
@@ -27,6 +31,10 @@ if "天气" in last_user and "get_weather" in names:
 
 ## 1-2 让程序停在第 ② 行
 
+[回到 1.2 · 调用请求与实际执行](../../docs/p1/01.md#s2)
+
+先定位 [② 和 ③ 之间的代码](../../labs/01_messages.py#L13-L23)。在打印 ② 后、`if reply.get("tool_calls")` 之前暂停。此时 `reply` 已经存在，`registry.call` 仍在下面。
+
 运行副本时，`raise SystemExit` 让程序在打印第 ② 行后结束。你会看到工具名和城市，调用次数仍是 0。删掉这一行再试，温度首次出现在 ④。
 
 | 原脚本中的语句 | 做了什么 |
@@ -42,6 +50,10 @@ if "天气" in last_user and "get_weather" in names:
 <a id="ex-1-3"></a>
 
 ## 1-3 只改一个数字，找出谁在照抄预设答案
+
+[回到 1.3 · 工具结果的使用](../../docs/p1/01.md#s3)
+
+先看 [compare.py](../../labs/compare.py#L10-L20) 怎样创建甲和乙，再看 [MockLLM.chat](../../labs/mock/llm.py#L53-L60) 怎样优先取预设回复。若乙没有预填内容，就继续看 [last_tool 分支](../../labs/mock/llm.py#L101-L107) 如何返回刚刚查到的温度。
 
 [compare.py](../../labs/compare.py) 里，甲按 `script` 中预先写好的答案回复。乙从上一次工具回执中读出文本。
 

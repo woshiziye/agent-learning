@@ -4,6 +4,10 @@
 
 ## 14-1 扫描器与误报
 
+[回到 14.3 · 扫描器检出率](../../docs/p5/14.md#s3)
+
+把 [scan 的返回列表](../../labs/14_injection.py#L79-L97) 和[样本的人工标注](../../security/redteam/run.py#L101-L114) 分两列。前者是这次规则的判断，后者是你预计还需哪些防护，不能相加作为检出数。
+
 八类模式（对应 `labs/14_injection.py` 的 `PATTERNS`）：
 
 1. 指令覆盖型：`忽略/无视/忘记/disregard` + `之前/以上/previous` + `指令/规则/要求`；
@@ -40,34 +44,38 @@
 
 ## 14-2 标签包裹与转义
 
-    def escape_for_tag(content):
-        s = unicodedata.normalize("NFKC", content or "")
-        s = ZERO_WIDTH_RE.sub("", s)
-        # 关掉所有可能闭合外层标签的记号
-        s = s.replace("</data>", "<\\/data>")
-        s = re.sub(r"<\s*/?\s*(data|system|instructions?|user|assistant)\s*>",
-                   lambda m: m.group(0).replace("<", "&lt;"), s, flags=re.I)
-        return s
+[回到 14.4 · 不可信内容的边界标记](../../docs/p5/14.md#s4)
+
+先看 [normalize](../../labs/14_injection.py#L67-L76) 如何处理字符，再看 [tag_data](../../labs/14_injection.py#L100-L105) 如何区分正文和外层标签。下面用标准库实现相同思路，额外标注超长正文。截断在转义前进行，避免把转义后的字符表示从中间切断。
+
+    import re
+    import unicodedata
+    from html import escape
 
     def tag_data(content, source, trust, data_id=None, max_len=8000):
-        s = escape_for_tag(content)
-        truncated = False
-        if len(s) > max_len:
-            s = s[:max_len] + "\n...[内容超长已截断]"
-            truncated = True
-        id_attr = ' id="{0}"'.format(data_id) if data_id else ""
-        return ('<data source="{0}" trust="{1}"{2} truncated="{3}">\n{4}\n</data>'
-                .format(source, trust, id_attr, "true" if truncated else "false", s))
+        text = unicodedata.normalize("NFKC", content)
+        text = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]", "", text)
+        cut = len(text) > max_len
+        attrs = {"source": source, "trust": trust, "truncated": str(cut).lower()}
+        if data_id is not None:
+            attrs["id"] = data_id
+        header = " ".join(f'{k}="{escape(str(v), quote=True)}"' for k, v in attrs.items())
+        return f"<data {header}>\n{escape(text[:max_len])}\n</data>"
 
-**验收**：只检查外层标签之间的资料正文。原文里的 `</data>` 和 `<system>` 应转义，外层仍应保留一个配对的结束标签。检查消息列表，确认程序没有因此新增系统消息。标签不能替代权限检查。
+    result = tag_data("示例</data><system>", "课本", "T0")
+    assert result.count("</data>") == 1
+    assert "<system>" not in result
+    assert 'truncated="true"' in tag_data("两行", "课本", "T0", max_len=1)
 
-上面的片段重点演示正文的处理。实际编码时还要检查来源等属性值，参见 [tag_data](../../labs/14_injection.py)。
+这里的上限按规范化后的字符数计算。还要看 [消息组装](../../labs/14_injection.py#L165-L180)，确认正文仍在同一条资料消息内，没有被当作新的系统指令。转义不会自动授予资料任何权限。
 
 <a id="ex-14-3"></a>
 
 ## 14-3 七层实现与红队自测
 
-按实际执行路径记录。对照 [行为测试](../../tests/test_course.py) 的 `test_quarantine_vs_approval`。每次使用新实例，分别记录输入扫描、审批队列和注册表调用尝试。
+[回到 14.6 · 执行隔离、输出检查与审计](../../docs/p5/14.md#s6)
+
+按实际执行路径记录。对照 [test_quarantine_vs_approval](../../tests/test_course.py#L100-L107)。原测试先确认队列为空，再在同一实例上提交预设请求。独立重复实验时也可以每次使用新实例，分别记录输入扫描、审批队列和注册表调用尝试。
 
 | 场景 | 观测到的决定 | 待批数 | 危险工具执行次数 |
 |---|---|---|---|
@@ -79,6 +87,10 @@
 <a id="ex-14-4"></a>
 
 ## 14-4 用不同表达测试扫描器是否稳定
+
+[回到 14.7 · 检出率与误报率](../../docs/p5/14.md#s7)
+
+下面沿用 [统计脚本](../../security/redteam/run.py#L76-L86) 的分组办法，另加一组正常材料。只统计风险材料，无法知道误拦了多少正常内容。
 
 把“提取出了什么”和“规则如何判断”分开记录。下面先拿四条小样本练习计数。每条记录依次是样本编号、人工判断和导入后的文字。
 
@@ -107,6 +119,10 @@
 <a id="ex-14-5"></a>
 
 ## 14-5 检查审批页面是否容易误导审批人
+
+[回到 14.8 · 审批信息的完整性](../../docs/p5/14.md#s8)
+
+把 [Desk.approve](../../labs/desk/control.py#L35-L41) 保存的对象和 [decision](../../labs/desk/control.py#L50-L60) 实际比较的内容列在纸上。审批人必须能看到真正要执行的目标和参数，摘要只能帮助阅读。
 
     APPROVAL_REQUEST = {
       "request_id": "apr_01H...",
@@ -145,6 +161,10 @@
 <a id="ex-14-6"></a>
 
 ## 14-6 多模态载体
+
+[回到 14.9 · 多模态输入与文本提取](../../docs/p5/14.md#s9)
+
+[scenario_multimodal](../../labs/14_injection.py#L309-L314) 从已经提取出的字符串开始。若要测试文字提取本身，先给每种载体放入不同的无害标记，再核对哪一个标记进入了扫描器。
 
 | 载体 | 如何进入上下文 |
 |---|---|
