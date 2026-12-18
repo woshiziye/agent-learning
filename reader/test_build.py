@@ -166,6 +166,19 @@ class CourseTests(unittest.TestCase):
             self.assertEqual(json.loads(payload), json.loads(json.dumps(self.data)))
             self.assertNotRegex(page, r"<(?:script|img)\s+[^>]*src=")
 
+    def test_optional_trials_are_reachable_without_new_course_units(self):
+        trials = self.data["trials"]
+        self.assertEqual([t["id"] for t in trials], ["tickets", "messages", "parcel"])
+        for t in trials:
+            key = t["path"]
+            with self.subTest(path=key):
+                self.assertIn('data-link="' + key + '"', self.data["pages"]["学习指南.md"])
+                self.assertIn('data-link="' + key + '"', self.data["pages"]["docs/p1/trial.md"])
+                self.assertEqual(self.data["pages"][key].count("<details>"), 2)
+                self.assertNotIn("<details open", self.data["pages"][key])
+        self.assertIn("messages.append(result)", self.data["pages"][trials[1]["path"]])
+        self.assertEqual(sum(len(u["tasks"]) for c in self.chapters for u in c["units"]), 75)
+
     def test_markup_in_an_example_stays_inert(self):
         source = "<details>\n<summary>读示例</summary>\n\n<script>example()</script>\n\n</details>"
         result = build.render("sample.md", source)

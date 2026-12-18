@@ -26,7 +26,7 @@
   const esc = text => String(text).replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   const empty = () => ({resume: units[0].id, done: {}, answers: {}, tasks: {}, mode:'path', project:20,
-    view:'study', position:null});
+    view:'study', position:null, trials:{}});
   let state = empty(), persisted = false, current, chapter, stack = [];
   const study = $('#study'), reading = $('#reading'), header = $('header');
   const articles = new Map();
@@ -50,6 +50,11 @@
           Number.isFinite(pos.fraction) && pos.fraction >= 0 && pos.fraction <= 1 &&
           Number.isFinite(pos.gap) && pos.gap >= 0 && pos.gap <= 200) {
         state.position = pos;
+      }
+      for (const t of book.trials) {
+        const time = old.trials?.[t.id];
+        if (Number.isSafeInteger(time) && time > 0 && time <= 8640000000000000)
+          state.trials[t.id] = time;
       }
       for (const u of units) {
         // Reading is marked explicitly by lesson. Only answers depend on the quiz text.
@@ -141,6 +146,77 @@
     button.setAttribute('aria-pressed',String(flag));
     button.textContent = (flag ? '✓ 已做练习 ' : '标记已做练习 ') + button.dataset.task;
   }
+  // The third activity is available at all times. Only the review cue is delayed.
+  function reviewDue() {
+    const start = state.trials.messages;
+    if (!start || state.trials.parcel) return false;
+    const day = new Date(start);
+    day.setDate(day.getDate()+1);
+    return Date.now() >= day.setHours(0,0,0,0);
+  }
+
+  function refreshTrials() {
+    const due = reviewDue();
+    const progress = $('#progress-link');
+    progress.classList.toggle('review-due',due);
+    progress.setAttribute('aria-label',due ? '学习记录，有一次试学待复习' : '学习记录');
+    for (const el of all('[data-trial]')) {
+      const key = el.dataset.trial;
+      $('.trial-status',el).textContent = state.trials[key] ? '✓ 已完成' :
+        key==='parcel' && due ? '可以复习了' : '打开';
+    }
+    const flag = $('[data-trial-finish]', material);
+    if (!flag) return;
+    const key = flag.dataset.trialFinish;
+    const marked = !!state.trials[key];
+    flag.setAttribute('aria-pressed', String(marked));
+    flag.textContent = marked ? '✓ 已完成 · 撤销标记' : '标记本次试学完成';
+    $('.trial-note',material).textContent = !persisted ? '标记仅在本次页面有效。' :
+      key==='messages' && marked && !state.trials.parcel ?
+        (due ? '现在可以从“学习记录”打开第三次试学。' : '明天起打开课程，“学习记录”会提醒你做第三次试学。') :
+        '只保存完成标记和时间，不计入课程进度。';
+  }
+
+  function trialLink(t, index) {
+    return '<button class="trial-link" data-link="'+esc(t.path)+'" data-trial="'+t.id+'">'+
+      '<span><small>选做 · 试学 '+(index+1)+' / 3　'+esc(t.when)+'</small>'+
+      '<strong>'+esc(t.title)+'</strong></span><span class="trial-status"></span></button>';
+  }
+  function trialEntry(u) {
+    const i = ['1.3','2.2'].indexOf(u.id);
+    if (i<0) return '';
+    return '<div data-pin="trial">'+trialLink(book.trials[i],i)+
+      (i===1 ? link(book.trials[2].path,'隔一两天再做 · 试学 3　查包裹 ›') : '')+'</div>';
+  }
+
+  // A fixed local simulation of the ticket example. No user code is evaluated.
+  function ticketDemo() {
+    return '<details class="ticket-demo"><summary>手机上试一试 · 补一行代码</summary>'+
+      '<div class="detailbody"><p>先想好要补哪一行，再点选，比较终端和第二轮回答。这里模拟上面的程序，不运行 Python。</p>'+
+      '<div class="ticket-lines" role="group" aria-label="在注释处插入一行">'+
+      ['保持原样','messages.append(request)','messages.append(result)'].map((line,i)=>
+        '<button data-line-choice="'+i+'" aria-pressed="'+(i===0)+'">'+line+'</button>').join('')+'</div>'+
+      '<div class="choices" role="group" aria-label="工具返回的余票数">工具返回'+
+      '<button data-tickets="3" aria-pressed="true">3 张</button>'+
+      '<button data-tickets="6" aria-pressed="false">6 张</button></div>'+
+      '<div class="ticket-output" role="status" aria-live="polite" aria-atomic="true"></div></div></details>';
+  }
+  function updateTickets() {
+    const line = $('[data-line-choice][aria-pressed=true]',material).dataset.lineChoice;
+    const result = '余票 '+$('[data-tickets][aria-pressed=true]',material).dataset.tickets+' 张';
+    const messages = ['今晚还有票吗？','查询余票'];
+    if (line==='1') messages.push(messages[1]);
+    if (line==='2') messages.push(result);
+    const reply = messages.length===2 ? '还没收到结果' : '查到了，'+messages[2];
+    const why = ['终端显示了余票，消息列表却只有两条。第二轮还读不到查询结果。',
+      '加进去的是查询请求。虽然有了第三条消息，它的内容仍然是“查询余票”。',
+      '第三条消息是工具结果。切换余票数，第二轮回答也会跟着变。'];
+    $('.ticket-output',material).innerHTML =
+      '<small>终端打印的查询结果</small><b>'+result+'</b>'+
+      '<small>第二轮收到的消息</small><ol>'+messages.map(m=>'<li>'+m+'</li>').join('')+'</ol>'+
+      '<small>第二轮回答</small><b>'+reply+'</b><p>'+why[line]+'</p>';
+  }
+
   function renderStudy(u) {
     if (study.dataset.id === u.id) return;
     study.dataset.id = u.id;
@@ -154,6 +230,7 @@
     $('#feedback').innerHTML = u.feedback;
     $('#post').innerHTML = u.post;
     $('#summary').innerHTML = u.close;
+    $('#study-trial').innerHTML = trialEntry(u);
     $('#practice').innerHTML = u.tasks.map(([key]) =>
       '<button class="flag" data-task="' + key + '"></button>').join('');
     all('[data-task]').forEach(taskLabel);
@@ -204,7 +281,7 @@
     template.innerHTML=u.pre+u.post;
     el.append(...all('.prose',template.content));
     el.insertAdjacentHTML('beforeend','<div class="stop" data-pin="end"><strong>本节小结</strong>'+
-      '<p>'+u.close+'</p></div><div class="reading-foot"><button data-finish="'+u.id+'"></button>'+
+      '<p>'+u.close+'</p></div>'+trialEntry(u)+'<div class="reading-foot"><button data-finish="'+u.id+'"></button>'+
       '<button data-study="'+u.id+'">做本节随堂题 →</button></div>');
     markParagraphs(el);
     readButton(el,u);
@@ -250,6 +327,7 @@
     if (focus) state.position=null;
     showView();
     save();
+    refreshTrials();
     refreshNav();
     if (state.view==='read' || focus || state.position) restorePosition(state.position);
     if (focus) $('[data-pin="title"]',activeArticle()).focus({preventScroll:true});
@@ -318,6 +396,7 @@
     const pos=position();
     state.view=view;
     showView();
+    refreshTrials();
     refreshNav();
     // A quiz or an open exercise has no counterpart in the prose. An immediate
     // round trip can restore even those positions because the study DOM is kept.
@@ -337,6 +416,7 @@
   window.addEventListener('pagehide',remember);
   document.addEventListener('visibilitychange',()=>{
     if (document.visibilityState==='hidden') remember();
+    else refreshTrials();
   });
 
   function markDone(u) {
@@ -456,7 +536,14 @@
     panel.dataset.key=key;
     $('#back').hidden=!stack.length;
     let title='随课资料', content='';
-    if (key==='projects') {
+    const trial = book.trials.find(t=>t.path===key);
+    if (trial) {
+      title='试学 '+(book.trials.indexOf(trial)+1)+' / 3 · 阶段 1';
+      content='<section class="trial"><p class="eyebrow">'+esc(trial.when)+'</p>'+
+        '<h2>'+esc(trial.title)+'</h2>'+book.pages[key]+
+        '<button class="trial-finish" data-trial-finish="'+trial.id+'"></button>'+
+        '<p class="trial-note muted" aria-live="polite"></p></section>';
+    } else if (key==='projects') {
       title='选择实战项目';
       content='<p>任选一个项目，完成后进入第 23 章。切换项目会保留已读和动手记录。</p>'+
         '<div class="index-list">'+projects.map(n=>{
@@ -475,9 +562,9 @@
         '<input id="find" type="search" aria-label="搜索章节" placeholder="搜知识点、问题、章节号或练习号"><div id="results"></div>';
     } else if (key==='library') {
       title='查资料';
-      const files=['学习指南.md','docs/p1/basics.md','labs/README.md','docs/appendix/A.md',
+      const files=['学习指南.md','docs/p1/trial.md','docs/p1/basics.md','labs/README.md','docs/appendix/A.md',
         'docs/appendix/B.md','docs/appendix/C.md','docs/appendix/D.md','security/threat-model.md','security/redteam/README.md'];
-      const labels=['学习指南','模型怎样生成回答','实验索引','术语表','延伸阅读','故障排查','框架与工具速查表','威胁模型模板','安全测试样本说明'];
+      const labels=['学习指南','阶段 1 · 三次试学','模型怎样生成回答','实验索引','术语表','延伸阅读','故障排查','框架与工具速查表','威胁模型模板','安全测试样本说明'];
       content='<div class="index-list">'+files.map((f,i)=>link(f,labels[i])).join('')+'</div>';
     } else if (key==='progress') {
       title='学习记录';
@@ -493,7 +580,9 @@
         '<h3>当前阶段 '+stage.number+' · '+esc(stage.name)+'</h3><p>'+esc(stage.goal)+'</p>'+
         '<div class="index-list">'+(complete?'':jump(sections.get(state.resume),'接着读 '+titleOf(sections.get(state.resume))+' →'))+
         link('map','查看学习地图与阶段目标')+
-        link('progress.md','如何记录一次实验')+'</div><h3>可以再想想</h3><div class="index-list">'+
+        link('progress.md','如何记录一次实验')+'</div>'+
+        '<h3>阶段 1 · 三次试学</h3><p class="muted">每次只做一件事。试学不计入已读和动手进度。</p>'+
+        book.trials.map(trialLink).join('')+'<h3>可以再想想</h3><div class="index-list">'+
         (todo.map(u=>jump(u,titleOf(u)+' · '+u.title)).join('')||'暂时没有答错的随堂题。')+'</div>'+
         '<h3>阶段阅读进度</h3><div class="index-list">'+book.stages.map(s=>{
           const list=partOfStage(s);
@@ -539,6 +628,11 @@
     } else return;
     $('#panel-title').textContent=title;
     material.innerHTML=content;
+    if (trial?.id==='messages') {
+      $('details',material).insertAdjacentHTML('afterend',ticketDemo());
+      updateTickets();
+    }
+    if (trial || key==='progress') refreshTrials();
     if (key==='index') {
       contents();
       $('#find').addEventListener('input',e=>contents(e.target.value));
@@ -574,6 +668,20 @@
       }
       updateResume();remember();navigation();openPage('map',false);
       $('.switch [aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
+    if (data.trialFinish) {
+      const id=data.trialFinish;
+      if (state.trials[id]) delete state.trials[id];
+      else state.trials[id]=Date.now();
+      save();
+      refreshTrials();
+      return;
+    }
+    if (data.lineChoice!==undefined || data.tickets) {
+      for (const b of all('button',button.parentElement))
+        b.setAttribute('aria-pressed',String(b===button));
+      updateTickets();
       return;
     }
     if(data.degree){temperature(+data.degree);return;}

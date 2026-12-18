@@ -241,10 +241,29 @@ def learning_path(chapters):
     return stages
 
 
+def trial_pages(pages):
+    """Keep optional activities separate from numbered lessons and graded quizzes."""
+    path = "docs/p1/trial.md"
+    chunks = re.split(r'^<a id="([a-z]+)"></a>\n\n', read(path), flags=re.M)
+    require(chunks[1::2] == ["tickets", "messages", "parcel"], path)
+    trials = []
+    for key, part in zip(chunks[1::2], chunks[2::2]):
+        dest = path + "#" + key
+        heading = require(re.match(r"## (.+)\n\n> (.+)\n\n", part), dest)
+        body = part[heading.end():]
+        require(len(FOLD.findall(body)) == 2, dest + " hint and answer")
+        pages[dest] = render(path, body)
+        trials.append(dict(id=key, path=dest, title=heading[1], when=heading[2]))
+    pages[path] = render(path, chunks[0] + '\n'.join(
+        f"- [{t['title']}](#{t['id']}) · {t['when']}" for t in trials))
+    return trials
+
+
 def collect(recordings=False):
     chapters = [parse_chapter(path,recordings) for path in sorted(ROOT.glob("docs/p*/[0-9][0-9].md"))]
     require([c["number"] for c in chapters] == list(range(1,len(chapters)+1)),"chapter order")
     pages = {}
+    trials = trial_pages(pages)
     for name in ["学习地图.md","学习指南.md","progress.md","docs/p1/basics.md","security/threat-model.md",
                  "labs/README.md","security/redteam/README.md", "reader/README.md"]:
         pages[name] = render(name,read(name))
@@ -285,7 +304,7 @@ def collect(recordings=False):
             if href not in destinations:
                 excerpts[href] = require(code_excerpt(href, code), href)
     return dict(chapters=chapters,pages=pages,code=code,excerpts=excerpts,
-                stages=learning_path(chapters))
+                stages=learning_path(chapters), trials=trials)
 
 
 def build(output, recordings=False):

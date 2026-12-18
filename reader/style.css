@@ -131,6 +131,31 @@ details[open]>summary::before { content:"−" }
 .flag[aria-pressed=true] { font-weight:650; background:#e1f4e8 !important }
 .stop { margin-top:29px; border-top:1px solid var(--line); padding-top:21px }
 .stop p { margin-top:7px }
+.trial-link { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; padding:14px 16px; margin:12px 0; border:1px solid #bddbce; border-radius:10px; background:#f4faf6 }
+.trial-link:hover { border-color:var(--teal) }
+.trial-link strong { display:block; color:var(--ink); margin-top:4px; font-size:16px; line-height:1.55 }
+.trial-link small { display:block; color:var(--teal); font-weight:550 }
+.trial-status { font-size:14px; flex:none; font-weight:600 }
+.trial-status::after { content:' ›' }
+[data-pin=trial]>.link { display:block; font-size:14px; margin:-6px 0 12px; padding:10px 0; text-align:left }
+.review-due::after { content:""; display:inline-block; width:7px; height:7px; margin-left:3px; vertical-align:super; border-radius:50%; background:var(--rust) }
+.trial pre { margin:12px 0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6 }
+.trial .eyebrow { margin-bottom:4px }
+.trial-finish { width:100%; margin-top:12px; padding:11px; background:var(--teal); color:white; border-radius:8px }
+.trial-finish:hover:not(:disabled) { color:white; background:#05483a }
+.trial-finish[aria-pressed=true] { color:var(--teal); background:var(--pale) }
+.trial-note { text-align:center; margin:8px 0 }
+.ticket-lines { display:grid; gap:6px; margin:12px 0 }
+.ticket-lines button { text-align:left; font:14px/1.5 var(--mono); border-radius:7px; border:1px solid #bddbce; padding:10px; min-height:44px }
+.ticket-lines [aria-pressed=true] { background:var(--pale); border-color:var(--teal); font-weight:650 }
+.ticket-demo .choices { flex-wrap:wrap; font-size:15px }
+.ticket-demo .choices button { min-height:44px }
+.ticket-output { margin:14px 0; padding:10px 15px; border-radius:8px; background:var(--pale) }
+.ticket-output small,.ticket-output b { display:block }
+.ticket-output small:not(:first-child) { margin-top:10px }
+.ticket-output ol,.ticket-output li { margin:0 }
+.ticket-output p { border-top:1px solid #c1d9cb; padding-top:9px; margin:10px 0 0; font-size:15px }
+html:has(#panel[open]) { overflow:hidden }
 .actions { justify-content:space-between; gap:10px; margin:19px 0 14px }
 .actions button { border-radius:7px; font-size:15px; padding:10px 13px }
 #finish { background:var(--teal); color:white; padding-inline:22px; min-width:116px }
@@ -210,6 +235,13 @@ dialog::backdrop { background:#142c3873 }
   .segment span:first-child { font-size:14px }
   .brand { font-size:14px; gap:10px }
   .bar { padding-inline:14px }
+  .trial-link { padding:12px; gap:8px }
+  .trial-link strong { font-size:15px }
+  .trial-status { flex:0 0 auto; max-width:5.5em }
+  #panel[data-key^="docs/p1/trial.md"] { width:97vw; max-height:92vh; max-height:92dvh }
+  #panel[data-key^="docs/p1/trial.md"] .cap button { padding:10px 0 }
+  #panel[data-key^="docs/p1/trial.md"] .cap { padding-block:4px }
+  .trial pre { font-size:13px; padding:10px }
   .view-switch button { font-size:13px; padding:8px 9px }
   .reading-unit { padding:24px 0 }
   .reading-unit .intro { font-size:15px; margin-bottom:17px }
@@ -234,7 +266,7 @@ dialog::backdrop { background:#142c3873 }
   .view-switch button { padding-inline:7px }
 }
 @media print {
-  header,aside,.mobile,.actions,.foot,.save,.records,#retry,#route,#practice,.toolbar,.reading-foot { display:none !important }
+  header,aside,.mobile,.actions,.foot,.save,.records,#retry,#route,#practice,.toolbar,.reading-foot,[data-pin=trial] { display:none !important }
   html { font-size:10pt }
   .lesson { padding:0 }
   .layout { display:block; padding:0 }

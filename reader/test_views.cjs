@@ -179,5 +179,82 @@ c.select('9.3');
 c.view('study');
 assert.equal(c.$('#choose').value,'9.3');
 c.w.close();
+// A trial can be opened without advancing the course or changing quiz answers.
+const t = open(JSON.stringify({resume:'1.3',done:{'1.1':true},tasks:{'1-1':true}}),375);
+const flag='[data-trial-finish]';
+t.click('#study [data-trial="tickets"]');
+assert.match(t.$('#material h2').textContent,/演出/);
+assert.equal(t.w.document.querySelectorAll('#material details[open]').length,0);
+t.click('#material details summary');
+assert.ok(t.$('#material details').open);
+t.click(flag);
+t.click('#close');
+t.view('read');
+assert.match(t.$(article('1.3')+' .trial-status').textContent,/已完成/);
+assert.equal(t.w.document.querySelectorAll('#reading [data-trial]').length,2);
+t.select('2.2');
+const entry=t.$(article('2.2')+' [data-pin=trial]');
+t.place(entry);
+const before=t.state();
+assert.equal(before.position.pin,'trial');
+t.click(article('2.2')+' [data-trial="messages"]');
+assert.match(t.$('#material pre').textContent,/def lookup/);
+t.click('.ticket-demo summary');
+for (const line of [1,2,0]) {
+  t.click('[data-line-choice="'+line+'"]');
+  for (const n of [6,3]) {
+    t.click('[data-tickets="'+n+'"]');
+    const output = '余票 '+n+' 张';
+    assert.equal(t.$('.ticket-output b').textContent,output);
+    assert.equal(t.$('.ticket-output b:last-of-type').textContent,
+      ['还没收到结果','查到了，查询余票','查到了，'+output][line]);
+    assert.equal(t.w.document.querySelectorAll('.ticket-output li').length,line===0?2:3);
+  }
+}
+t.click(flag);
+t.click('#close');
+assert.deepEqual(t.state().position,before.position);
+t.view('study');
+assert.match(t.$('#study [data-trial="messages"] .trial-status').textContent,/已完成/);
+assert.equal(t.$('#progress-link').classList.contains('review-due'),false);
+const savedTrial=t.state();
+assert.deepEqual(savedTrial.done,{'1.1':true});
+assert.deepEqual(savedTrial.tasks,{'1-1':true});
+assert.deepEqual(savedTrial.answers,{});
+assert.deepEqual(Object.keys(savedTrial.trials),['tickets','messages']);
+t.w.close();
+
+const yesterday=new Date();
+yesterday.setDate(yesterday.getDate()-1);
+savedTrial.trials.messages=yesterday.getTime();
+const later=open(JSON.stringify(savedTrial),320);
+assert.ok(later.$('#progress-link').classList.contains('review-due'));
+later.click('#progress-link');
+assert.equal(later.w.document.querySelectorAll('#material [data-trial]').length,3);
+assert.match(later.$('#material [data-trial="parcel"]').textContent,/可以复习/);
+later.click('#material [data-trial="parcel"]');
+assert.match(later.$('#material').textContent,/P7/);
+later.click(flag);
+assert.equal(later.$('#progress-link').classList.contains('review-due'),false);
+later.click(flag);
+assert.ok(later.$('#progress-link').classList.contains('review-due'));
+later.click('#back');
+later.click('#reset');
+later.click('#yes');
+assert.deepEqual(later.state().trials,{});
+assert.equal(later.$('#progress-link').classList.contains('review-due'),false);
+later.w.close();
+
+const offline=open(null,320,true);
+offline.click('[data-open=library]');
+offline.click('#material [data-link="docs/p1/trial.md"]');
+offline.click('#material [data-link$="#messages"]');
+offline.click(flag);
+assert.match(offline.$('.trial-note').textContent,/仅在本次/);
+offline.click('#material [data-link*="check_loop.py#"]');
+assert.ok(offline.$('pre.excerpt'));
+offline.click('#back');
+assert.equal(offline.$(flag).getAttribute('aria-pressed'),'true');
+offline.w.close();
 assert.deepEqual(errors,[]);
 console.log('Reading mode: contiguous chapters, anchors, round trip, reload, route, project, progress, reset and no storage OK.');
