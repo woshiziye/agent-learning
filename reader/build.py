@@ -34,7 +34,8 @@ LABS = {int(name[:2]): name for name in (
     "21_review.py", "22_ticket.py", "23_check.py",
 )}
 EXTRA = {
-    1: [("01_messages.py", q) for q in ("上海现在多少度？", "把上海天气翻译成英文", "北京天气", "广州天气")]
+    1: [("01_messages.py", q) for q in ("上海现在多少度？", "把上海天气翻译成英文",
+                                      "把上海气温翻译成英文", "北京天气", "广州天气")]
        + [("compare.py", x) for x in ("26", "31", "18")],
     2: [("check_loop.py",)],
     6: [("06_bridge.py", ref) for ref in ("A7", "A8")],

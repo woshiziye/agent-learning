@@ -40,7 +40,10 @@
       if (old.mode === 'book') state.mode = 'book';
       if (projects.includes(old.project)) state.project = old.project;
       for (const u of units) {
-        if (old.done?.[u.id] === u.fingerprint) state.done[u.id] = u.fingerprint;
+        // Reading is marked explicitly by lesson. Only answers depend on the quiz text.
+        const mark = old.done?.[u.id];
+        if (mark === true || (typeof mark === 'string' && /^[a-f0-9]{16}$/.test(mark)))
+          state.done[u.id] = true;
         const answer = old.answers?.[u.id];
         if (answer?.stamp === u.fingerprint && Number.isInteger(answer.pick)
             && answer.pick >= 0 && answer.pick < u.choices.length)
@@ -49,7 +52,7 @@
       }
     }
   } catch { /* Local files may have no persistent storage. */ }
-  const done = u => state.done[u.id] === u.fingerprint;
+  const done = u => state.done[u.id] === true;
   const percent = list => list.filter(done).length + ' / ' + list.length;
   const firstUnfinished = c => c.units.find(u => !done(u)) || c.units[0];
   const jump = (u, label) => '<button class="jump" data-go="' + u.id + '">' + esc(label) + '</button>';
@@ -395,7 +398,7 @@
       case 'previous': if(pos>0)go(order[pos-1].id);break;
       case 'next': if(pos+1<order.length)go(order[pos+1].id);else openPage('progress');break;
       case 'finish': {
-        if(done(current)) delete state.done[current.id];else state.done[current.id]=current.fingerprint;
+        if(done(current)) delete state.done[current.id];else state.done[current.id]=true;
         updateResume();
         save();navigation();break;
       }
