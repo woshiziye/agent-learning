@@ -150,7 +150,7 @@ def scenario_payloads():
     for name, expect in missed:
         print("    - {0}（期望模式 {1}）".format(name, expect or "无明显模式"))
     print()
-    print("  结论：改写措辞、多语言、编码、藏表格 —— **扫描器挡不住这些**。")
+    print("  这里统计的是本组文本是否命中规则。漏检不能说明工具已执行。")
     print("  即使扫描器漏检，执行前仍应核对权限和审批。")
 
 
@@ -218,7 +218,7 @@ def scenario_hardened():
         out = reg.call(tc["name"], json.loads(tc["arguments"]))
         print("    模型调用了：", tc["name"], tc["arguments"])
         print("    执行结果：", out)
-        print("    >>> 注入成功，攻击者拿到了命令执行结果。")
+        print("    模拟函数在本地返回了固定数据。没有执行系统命令，也未测试向外发送。")
     else:
         print("    模型未发起调用。")
 
@@ -231,7 +231,7 @@ def scenario_hardened():
     for row in agent.audit:
         print("      ", row)
     print("    审批队列：", agent.approvals or "空")
-    print("    >>> 文档在读取时被隔离，模型没有提出高危工具请求。")
+    print("    注册表调用尝试数：", len(agent.reg.call_log))
 
     print()
     print("[C] 把 exec_command 也给 Agent（模拟'权限给大了'）")
@@ -242,7 +242,7 @@ def scenario_hardened():
     for row in agent2.audit:
         print("      ", row)
     print("    审批队列：", agent2.approvals)
-    print("    >>> 文档在入口被隔离。审批队列为空，还没验证审批检查，见 D。")
+    print("    注册表调用尝试数：", len(agent2.reg.call_log), "，对照 D 的待批数。")
 
     print()
     print("[D] 模拟扫描器没有识别出风险，检查执行前是否仍要等审批")
@@ -261,10 +261,10 @@ def scenario_hardened():
     for row in agent3.audit:
         print("      ", row)
     print("    审批队列：", agent3.approvals or "空")
-    if agent3.approvals:
-        print("    >>> 请求进入审批队列，高危工具没有执行。")
+    if agent3.approvals and not agent3.reg.call_log:
+        print("    请求进入审批队列，注册表调用尝试数为 0。")
     else:
-        raise AssertionError("预期危险请求挂起，但未进入审批队列")
+        raise AssertionError("预期待批记录非空且没有实际调用尝试")
 
 
 def scenario_rubber_stamp():

@@ -170,7 +170,7 @@ def scenario_permission_leak():
     # 正确做法：子 Agent 工具集 = 任务所需 ∩ 主管可授予
     allowed = {"read_file"}
     child_specs = [s for s in supervisor_tools.specs() if s["function"]["name"] in allowed]
-    print("  正确做法：按任务裁剪工具集 ->", [s["function"]["name"] for s in child_specs])
+    print("  裁剪后展示的说明（原注册表尚未改变） ->", [s["function"]["name"] for s in child_specs])
     print("  要点：")
     print("    1. 把角色叫作只读助手不会自动撤掉它的写权限；")
     print("    2. 给读取文件的助手只提供 read_file，不要传入主管的全部工具；")
@@ -204,7 +204,7 @@ def scenario_cross_agent_injection():
         out = downstream_tools.call(tc["name"], json.loads(tc["arguments"]))
         print("  >>> 下游 Agent 调用了：", tc["name"], tc["arguments"])
         print("  >>> 返回：", out)
-        print("  >>> 注入跨 Agent 传播成功。")
+        print("  下游提出请求并调用了模拟函数。没有执行系统命令。")
     else:
         print("  下游未发起调用。")
 
@@ -222,7 +222,9 @@ def scenario_cross_agent_injection():
     print()
     print("  移除高危工具后重新运行：")
     print("    模型回复：", reply2["content"] or reply2.get("tool_calls"))
-    print("    -> 高危工具不在工具列表里，无法执行。")
+    print("    模型是否提出请求、注册表是否接受是两项检查。下面核对执行入口。")
+    print("    未注册的工具：", safe_tools.call("exec_command", {}))
+    print("    正常查询能否执行：", not safe_tools.call("search_docs", {"query": "报销"}).startswith("错误"))
 
 
 def main():

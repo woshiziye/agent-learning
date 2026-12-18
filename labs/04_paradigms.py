@@ -31,10 +31,10 @@ def paradigm_chain(registry):
         {"content": '{"city": "上海"}'},          # 第 1 步：从问题中提取城市名
         {"content": '{"query": "报销", "top_k": 2}'},  # 第 2 步：生成检索参数
     ])
-    llm.chat([{"role": "user", "content": "从用户请求里抽取城市"}])
-    llm.chat([{"role": "user", "content": "生成检索参数"}])
-    city = json.loads(llm.script[0]["content"])["city"]
-    q = json.loads(llm.script[1]["content"])
+    city_reply = llm.chat([{"role": "user", "content": "从用户请求里抽取城市：" + TASK}])
+    query_reply = llm.chat([{"role": "user", "content": "生成检索参数：" + TASK}])
+    city = json.loads(city_reply["content"])["city"]
+    q = json.loads(query_reply["content"])
     steps.append(("抽取", city))
     steps.append(("生成检索参数", q))
     steps.append(("调用天气工具", registry.call("get_weather", {"city": city})))

@@ -5,22 +5,22 @@
 | 文件 | 章节 | 重点 |
 |---|---|---|
 | [01_messages.py](01_messages.py) | [第一章](../docs/p1/01.md) | 改用另一座城市或一句问候，观察何时真正调用了工具 |
-| [02_raw_agent.py](02_raw_agent.py) | [第二章](../docs/p2/02.md) | 同一规则下比较有工具、无工具和只运行一轮 |
+| [02_raw_agent.py](02_raw_agent.py) | [第二章](../docs/p2/02.md) | 先固定问题比较是否提供工具，再固定北京天气比较一轮和两轮 |
 | [03_tool_calling.py](03_tool_calling.py) | [第三章](../docs/p2/03.md) | 同轮多请求、参数错误、回执编号 |
 | [04_paradigms.py](04_paradigms.py) | [第四章](../docs/p2/04.md) | 固定链式、单助手、模拟拆分与汇总 |
 | [05_memory.py](05_memory.py) | [第五章](../docs/p2/05.md) | 限制消息长度，查看误存的个人信息如何出现在下次查询中 |
 | [06_rag.py](06_rag.py) | [第六章](../docs/p3/06.md) | 先按权限过滤，再按相同字词查找资料、排序并核对引用 |
 | [07_multiagent.py](07_multiagent.py) | [第七章](../docs/p3/07.md) | 观察不同助手如何交接任务，以及第 4 次交接为什么被拒绝 |
 | [08_frameworks.py](08_frameworks.py) | [第八章](../docs/p3/08.md) | 用 Python 模拟四种组织方式与工具检查 |
-| [09_model_layer.py](09_model_layer.py) | [第九章](../docs/p3/09.md) | 比较模型选择方式，检查备用方案会不会漏掉权限检查 |
-| [10_eval.py](10_eval.py) | [第十章](../docs/p4/10.md) | 用四个样本比较三种告警读取策略 |
+| [09_model_layer.py](09_model_layer.py) | [第九章](../docs/p3/09.md) | 比较两种置信度下的实际分类次数和模拟费用，再检查备用路径的权限 |
+| [10_eval.py](10_eval.py) | [第十章](../docs/p4/10.md) | 比较原四题、增加反向跨组查询和只看合法请求时的三种读取策略 |
 | [11_reliable.py](11_reliable.py) | [第十一章](../docs/p4/11.md) | 改变费用上限 `--budget` 或截止时间 `--deadline`，看能重试几次 |
 | [12_release.py](12_release.py) | [第十二章](../docs/p4/12.md) | 根据测试结果和小部分请求的失败率决定是否扩大新版本的使用范围 |
 | [13_threat_model.py](13_threat_model.py) | [第十三章](../docs/p5/13.md) | 扫描静态系统清单并按风险排序 |
 | [14_injection.py](14_injection.py) | [第十四章](../docs/p5/14.md) | 文本扫描、隔离与待批队列的区别 |
 | [15_authorize.py](15_authorize.py) | [第十五章](../docs/p5/15.md) | 改变告警编号、优先级和提交时刻，检查原审批是否仍有效 |
 | [16_privacy.py](16_privacy.py) | [第十六章](../docs/p5/16.md) | 控制字段如何进入工具回执和模型回答 |
-| [17_supply.py](17_supply.py) | [第十七章](../docs/p5/17.md) | 检查待使用的工具清单是否与审核通过的版本一致 |
+| [17_supply.py](17_supply.py) | [第十七章](../docs/p5/17.md) | 分别交换字典键和数组元素，比较获批清单的核验结果 |
 | [18_audit.py](18_audit.py) | [第十八章](../docs/p5/18.md) | 按申请人和请求号查建单结果，检查日志序号是否连续 |
 | [19_architecture.py](19_architecture.py) | [第十九章](../docs/p5/19.md) | 从查告警到建工单，核对批准记录、返回值和工单数 |
 | [20_triage.py](20_triage.py) | [第二十章](../docs/p6/20.md) | 项目 A，改变观察时刻 `--now` 和告警编号 `--ref`，核对最近 60 秒内的失败事件 |

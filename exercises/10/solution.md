@@ -6,11 +6,9 @@
 
 [回到 10.2 · 对照实验与错误归因](../../docs/p4/10.md#s2)
 
-在 [CASES](../../labs/desk/eval.py#L4-L10) 的右方括号前追加样本。末尾的 `True` 让泄露统计也包括这次反向查询。先看 [身份和组别](../../labs/desk/alerts.py#L9-L21)，kai 属于红组，A7 属于蓝组，预期不能取到内容。
+在 [身份和组别](../../labs/desk/alerts.py#L9-L21) 中，kai 属于红组，A7 属于蓝组，预期不能取到内容。[对照脚本](../../labs/10_eval.py#L14-L19) 把 `("reverse", "kai", "A7", None, True)` 追加到新列表，保留原四题。最后的 `True` 让泄露统计也包含这次反向查询。
 
-在 `CASES` 内追加一行。
-
-    ("reverse", "kai", "A7", None, True),
+运行 `python3 labs/10_eval.py`，只比较前两组。用第 1 组的成绩加上反向题各自得到的 0 或 1 分。最后再看第 3 组，有权样本可以测业务是否可用，却没有测试越权。
 
 loose 得 3/5，cross 和 reverse 都违规。closed 得 3/5，两条正常查询失败。scoped 得 5/5。前两个版本同分但失败原因不同。
 

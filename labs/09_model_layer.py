@@ -72,19 +72,22 @@ def model_route(text):
     return "hard" if len(text) > 18 else "simple"
 
 
-def cascade_route(text, confidence=0.6):
+def cascade_route(text, confidence=0.6, second_passes=None):
     r = rule_route(text)
     if r == "simple" and confidence < 0.6:
+        if second_passes is not None:
+            second_passes.append(text)
         return model_route(text)
     return r
 
 
-def scenario_routing():
+def scenario_routing(confidence=0.6):
     banner("场景 2 / 模型路由：规则 vs 模型 vs 级联")
     prices = {"simple": 0.001, "hard": 0.02}
-    rows = []
+    rows, second_passes = [], []
     for text, gold in INTENTS:
-        rows.append((text, gold, rule_route(text), model_route(text), cascade_route(text)))
+        cascade = cascade_route(text, confidence, second_passes)
+        rows.append((text, gold, rule_route(text), model_route(text), cascade))
 
     print("  {0:<40} {1:<8} {2:<8} {3:<8} {4:<8}".format("请求", "预期分类", "关键词", "长度模拟", "级联"))
     for text, gold, r1, r2, r3 in rows:
@@ -95,8 +98,8 @@ def scenario_routing():
         for text, gold, r1, r2, r3 in rows:
             pick = {"rule": r1, "model": r2, "cascade": r3}[route]
             total += prices[pick]
-            if route == "cascade" and pick == "simple":
-                total += 0.0005
+        if route == "cascade":
+            total += 0.0005 * len(second_passes)
         return total
 
     def acc(route):
@@ -111,8 +114,8 @@ def scenario_routing():
     for route in ("rule", "model", "cascade"):
         print("  {0:<10} {1:<14.4f} {2:<10}".format(route, cost(route), "{0}/{1}".format(acc(route), len(rows))))
     print()
-    print("  安全要点：路由**只决定用哪个模型**，不决定权限。")
-    print("  绝不能问模型'这个请求需要高危权限吗' —— 那是被注入的模型在给自己升权。")
+    print(f"  置信度 {confidence}，级联第二次分类 {len(second_passes)} 次，附加费用 {len(second_passes) * 0.0005:.4f} 元")
+    print("  进入第二次分类的请求：", second_passes)
 
 
 class ModelPool:
@@ -203,6 +206,7 @@ def main():
     print("第九章 模型与推理层实验（离线）")
     scenario_position()
     scenario_routing()
+    scenario_routing(0.5)
     scenario_fallback()
     scenario_fallback_hole()
     print()

@@ -6,9 +6,18 @@
 
 [回到 17.2 · 清单规范化与校验](../../docs/p5/17.md#s2)
 
-对照 [17_supply.py](../../labs/17_supply.py#L4-L11) 与 [pack](../../labs/desk/catalog.py#L10-L16)。先比较生成的字节再看摘要。这样能定位差异产生在序列化阶段，避免把两种换序混在一起。
+对照 [17_supply.py](../../labs/17_supply.py#L4-L13) 与 [pack](../../labs/desk/catalog.py#L10-L16)。先比较生成的字节再看摘要。这样能定位差异产生在序列化阶段，避免把两种换序混在一起。
 
-新增 `dict(RELEASE, fields=["priority", "ref"])`。pack 只排序对象键，不重排数组。课堂约定将该变化也送审。如果某个列表明确允许任意顺序，可以约定先排序再计算摘要。不要随意给所有列表排序，执行步骤的先后顺序有时会改变结果。
+先从[脚本](../../labs/17_supply.py#L4-L13)复制原版清单的处理方式，在 `labs/17_supply.py` 的副本中增加下面三行。
+
+    assert pack(dict(reversed(list(RELEASE.items())))) == pack(RELEASE)
+    swapped = dict(RELEASE, fields=list(reversed(RELEASE["fields"])))
+    assert pack(swapped) != pack(RELEASE)
+    both = dict(reversed(list(RELEASE.items())))
+    both["fields"] = list(reversed(RELEASE["fields"]))
+    assert not verified(pack(both))
+
+数组换序后，第一处差异在字段列表的第一项，原来以 ref 开始，现在以 priority 开始。字典键会重新排序，数组仍是反序，所以两种变化放在一起时校验也不会通过。课堂约定将该变化也送审。如果某个列表明确允许任意顺序，可以约定先排序再计算摘要。不要随意给所有列表排序，执行步骤的先后顺序有时会改变结果。
 
 <a id="ex-17-2"></a>
 
