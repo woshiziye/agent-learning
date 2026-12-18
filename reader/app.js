@@ -25,8 +25,13 @@
   const panel = $('#panel'), material = $('#material');
   const esc = text => String(text).replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
-  const empty = () => ({resume: units[0].id, done: {}, answers: {}, tasks: {}, mode:'path', project:20});
+  const empty = () => ({resume: units[0].id, done: {}, answers: {}, tasks: {}, mode:'path', project:20,
+    view:'study', position:null});
   let state = empty(), persisted = false, current, chapter, stack = [];
+  const study = $('#study'), reading = $('#reading'), header = $('header');
+  const articles = new Map();
+  let stream = [], streamKey, previousView, saveTimer, scrollFrame;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   function save() {
     try {
       localStorage.setItem(storeKey, JSON.stringify(state));
@@ -39,6 +44,13 @@
       if (sections.has(old.resume)) state.resume = old.resume;
       if (old.mode === 'book') state.mode = 'book';
       if (projects.includes(old.project)) state.project = old.project;
+      if (old.view === 'read') state.view = 'read';
+      const pos = old.position;
+      if (pos?.id === state.resume && typeof pos.pin === 'string' &&
+          Number.isFinite(pos.fraction) && pos.fraction >= 0 && pos.fraction <= 1 &&
+          Number.isFinite(pos.gap) && pos.gap >= 0 && pos.gap <= 200) {
+        state.position = pos;
+      }
       for (const u of units) {
         // Reading is marked explicitly by lesson. Only answers depend on the quiz text.
         const mark = old.done?.[u.id];
@@ -129,16 +141,9 @@
     button.setAttribute('aria-pressed',String(flag));
     button.textContent = (flag ? '✓ 已做练习 ' : '标记已做练习 ') + button.dataset.task;
   }
-  function go(id, focus = true) {
-    const u = sections.get(id);
-    if (!u) return;
-    if (panel.open) panel.close();
-    current = u;
-    chapter = book.chapters[current.chapter-1];
-    if (projects.includes(u.chapter)) state.project = u.chapter;
-    state.resume = id;
-    save();
-    document.title = titleOf(current) + ' · Agent 工程与安全';
+  function renderStudy(u) {
+    if (study.dataset.id === u.id) return;
+    study.dataset.id = u.id;
     $('#kicker').textContent = titleOf(u) + '　·　约 ' + u.minutes + ' 分钟';
     $('h1').textContent = u.title;
     $('#lead').textContent = u.lead;
@@ -170,15 +175,176 @@
       $('#feedback').prepend(temp);
       temperature(31);
     }
+    markParagraphs(study);
+    // These anchors exist only in study mode and can be restored on reload.
+    $('#quiz').dataset.extra='quiz';
+    all('details',study).forEach((el,i)=>el.dataset.extra='fold'+i);
+    reveal(state.answers[u.id]?.pick);
+  }
+
+  // Shared blocks have the same order in both views, even across a mid-lesson quiz.
+  function markParagraphs(root) {
+    all('.prose > *',root).forEach((el,i)=>el.dataset.pin='p'+i);
+  }
+  function readButton(root,u) {
+    const button = $('[data-finish]',root);
+    button.textContent = done(u) ? '✓ 已读' : '标为已读';
+    button.setAttribute('aria-pressed',String(done(u)));
+  }
+  function readingArticle(u) {
+    if (articles.has(u.id)) return articles.get(u.id);
+    const el = document.createElement('article');
+    el.className='reading-unit';
+    el.dataset.id=u.id;
+    const c=book.chapters[u.chapter-1];
+    el.innerHTML='<div class="eyebrow">'+esc(c.tag+' · '+titleOf(u))+'</div>'+
+      '<h2 tabindex="-1" data-pin="title">'+esc(u.title)+'</h2>'+
+      '<p class="intro" data-pin="lead">'+esc(u.lead)+'</p>';
+    const template=document.createElement('template');
+    template.innerHTML=u.pre+u.post;
+    el.append(...all('.prose',template.content));
+    el.insertAdjacentHTML('beforeend','<div class="stop" data-pin="end"><strong>本节小结</strong>'+
+      '<p>'+u.close+'</p></div><div class="reading-foot"><button data-finish="'+u.id+'"></button>'+
+      '<button data-study="'+u.id+'">做本节随堂题 →</button></div>');
+    markParagraphs(el);
+    readButton(el,u);
+    articles.set(u.id,el);
+    return el;
+  }
+  function buildStream() {
+    const key=state.mode+':'+state.project;
+    if (streamKey===key) return;
+    streamKey=key;
+    stream=readingOrder().map(readingArticle);
+    reading.replaceChildren(...stream);
+  }
+  function selectLesson(u) {
+    current=u;
+    chapter=book.chapters[u.chapter-1];
+    if (projects.includes(u.chapter)) state.project=u.chapter;
+    document.title=titleOf(u)+' · Agent 工程与安全';
+  }
+  function showView() {
+    const plain=state.view==='read';
+    document.body.dataset.reader=state.view;
+    for (const b of all('[data-view]')) b.setAttribute('aria-pressed',String(b.dataset.view===state.view));
+    $('#context-action').dataset.open=plain?'map':'lab';
+    $('#context-action').textContent=plain?'学习地图':'本章实验';
+    study.hidden=plain;
+    reading.hidden=!plain;
+    if (plain) buildStream();
+    else renderStudy(current);
+  }
+  function refreshNav() {
     navigation();
-    reveal(state.answers[id]?.pick);
-    if (focus) {
-      window.scrollTo(0,0);
-      $('h1').focus({preventScroll:true});
-      const selected = $('nav [aria-current=step]');
-      const side = $('aside');
-      side.scrollTop = Math.max(0,selected.offsetTop-side.clientHeight/2);
+    const selected=$('nav [aria-current=step]'), side=$('aside');
+    side.scrollTop=Math.max(0,selected.offsetTop-side.clientHeight/2);
+  }
+  function go(id,focus=true) {
+    const u=sections.get(id);
+    if (!u) return;
+    if (panel.open) panel.close();
+    previousView=null;
+    selectLesson(u);
+    state.resume=id;
+    if (focus) state.position=null;
+    showView();
+    save();
+    refreshNav();
+    if (state.view==='read' || focus || state.position) restorePosition(state.position);
+    if (focus) $('[data-pin="title"]',activeArticle()).focus({preventScroll:true});
+  }
+
+  const activeArticle = () => state.view==='read' ? articles.get(current.id) : study;
+  const readingLine = () => header.getBoundingClientRect().bottom + 16;
+  function syncLesson() {
+    if (state.view!=='read' || !reading.offsetHeight) return;
+    // Locate the section just below the sticky controls, without scanning all paragraphs.
+    const y=readingLine();
+    let lo=0, hi=stream.length;
+    while (lo+1<hi) {
+      const mid=(lo+hi)>>1;
+      if (stream[mid].getBoundingClientRect().top<=y) lo=mid;
+      else hi=mid;
     }
+    const id=stream[lo].dataset.id;
+    if (current.id!==id) {
+      selectLesson(sections.get(id));
+      state.resume=id;
+      refreshNav();
+    }
+  }
+  function position(includeStudy=false) {
+    const root=activeArticle(), y=readingLine();
+    const pos={id:current.id,pin:'start',fraction:0,gap:0};
+    if (!root.offsetHeight || root.getBoundingClientRect().top>=y-18) return pos;
+    const blocks=all(includeStudy?'[data-pin],[data-extra]':'[data-pin]',root);
+    const el=blocks.find(b=>b.getBoundingClientRect().bottom>y) || blocks[blocks.length-1];
+    const box=el.getBoundingClientRect();
+    pos.pin=el.dataset.pin || el.dataset.extra;
+    if (includeStudy && el.open) pos.expanded=true;
+    pos.fraction=Math.min(1,Math.max(0,(y-box.top)/Math.max(box.height,1)));
+    pos.gap=Math.min(40,Math.max(0,box.top-y));
+    return pos;
+  }
+  function restorePosition(pos) {
+    const root=activeArticle();
+    const el=pos && pos.id===current.id && all('[data-pin],[data-extra]',root)
+      .find(b=>(b.dataset.pin || b.dataset.extra)===pos.pin);
+    if (!el) {
+      const top=state.view==='read' ? window.scrollY+root.getBoundingClientRect().top-header.getBoundingClientRect().bottom : 0;
+      window.scrollTo(0,Math.max(0,top));
+      return;
+    }
+    if (pos.expanded===true && el.tagName==='DETAILS') {
+      el.open=true;
+      if (el.classList.contains('records') && !$('.run-select',el)) recorder($('.detailbody',el));
+    }
+    const box=el.getBoundingClientRect();
+    window.scrollTo(0,Math.max(0,window.scrollY+box.top+box.height*pos.fraction-readingLine()-pos.gap));
+  }
+  function remember() {
+    clearTimeout(saveTimer);
+    syncLesson();
+    state.position=position(true);
+    save();
+  }
+  function switchView(view) {
+    if (view===state.view) return;
+    syncLesson();
+    const id=current.id, from=window.scrollY;
+    const back=previousView && previousView.id===id && previousView.width===window.innerWidth &&
+      Math.abs(previousView.at-from)<2;
+    const pos=position();
+    state.view=view;
+    showView();
+    refreshNav();
+    // A quiz or an open exercise has no counterpart in the prose. An immediate
+    // round trip can restore even those positions because the study DOM is kept.
+    if (back) window.scrollTo(0,previousView.from);
+    else restorePosition(pos);
+    previousView={id,from,at:window.scrollY,width:window.innerWidth};
+    remember();
+  }
+  window.addEventListener('scroll',()=>{
+    if (panel.open) return;
+    if (state.view==='read' && !scrollFrame) {
+      scrollFrame=window.requestAnimationFrame(()=>{scrollFrame=null;syncLesson();});
+    }
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(remember,150);
+  },{passive:true});
+  window.addEventListener('pagehide',remember);
+  document.addEventListener('visibilitychange',()=>{
+    if (document.visibilityState==='hidden') remember();
+  });
+
+  function markDone(u) {
+    if(done(u)) delete state.done[u.id];else state.done[u.id]=true;
+    if (articles.has(u.id)) readButton(articles.get(u.id),u);
+    if (u===current) updateResume();
+    save();
+    navigation();
   }
 
   function temperature(t) {
@@ -386,11 +552,27 @@
     const button=e.target.closest('button,a[data-link]');
     if(!button)return;
     const data=button.dataset;
+    if (data.view) {switchView(data.view);return;}
+    if (data.finish) {markDone(sections.get(data.finish));return;}
+    if (data.study) {
+      state.view='study';
+      go(data.study);
+      restorePosition({id:current.id, pin:'quiz', fraction:0, gap:0});
+      $('.choice').focus({preventScroll:true});
+      remember();
+      return;
+    }
     if(data.link||data.open){e.preventDefault();openPage(data.link||data.open);return;}
     if(data.go){go(data.go);return;}
     if(data.mode){
+      const pos=position();
       state.mode=data.mode;
-      updateResume();save();navigation();openPage('map',false);
+      if (state.view==='read') {
+        previousView=null;
+        buildStream();
+        restorePosition(pos);
+      }
+      updateResume();remember();navigation();openPage('map',false);
       $('.switch [aria-pressed=true]').focus({preventScroll:true});
       return;
     }
@@ -404,11 +586,7 @@
     switch(button.id){
       case 'previous': if(pos>0)go(order[pos-1].id);break;
       case 'next': if(pos+1<order.length)go(order[pos+1].id);else openPage('progress');break;
-      case 'finish': {
-        if(done(current)) delete state.done[current.id];else state.done[current.id]=true;
-        updateResume();
-        save();navigation();break;
-      }
+      case 'finish':markDone(current);break;
       case 'retry':
         delete state.answers[current.id];save();reveal(null);
         $('.choice').focus();break;
@@ -419,7 +597,11 @@
       }
       case 'reset':$('#reset').hidden=true;$('#confirm').hidden=false;break;
       case 'no':$('#confirm').hidden=true;$('#reset').hidden=false;break;
-      case 'yes':state=empty();go(units[0].id);break;
+      case 'yes':
+        state=empty();
+        articles.clear();reading.replaceChildren();stream=[];streamKey=null;
+        delete study.dataset.id;
+        go(units[0].id);break;
     }
   });
   $('#choose').addEventListener('change',e=>go(e.target.value));

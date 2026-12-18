@@ -15,7 +15,8 @@ button:disabled { color:#a0adaa; cursor:default }
 [hidden],.mobile { display:none !important }
 a { color:var(--teal); text-underline-offset:4px; text-decoration-color:#98bcb0 }
 a,button,p,li,h1,h2,h3,h4,td,th,summary { overflow-wrap:anywhere }
-header { background:var(--paper); border-bottom:1px solid var(--line) }
+html { overflow-anchor:none; scroll-padding-top:108px }
+header { position:sticky; top:0; z-index:3; background:var(--paper); border-bottom:1px solid var(--line) }
 .bar,.layout { max-width:1190px; padding-inline:42px; margin:auto }
 .bar,.brand,.toolbar,.emblem,.cap,.actions,.meter,.choices,.related { display:flex; align-items:center }
 .bar { gap:22px; min-height:65px; font-size:14px }
@@ -25,10 +26,13 @@ header { background:var(--paper); border-bottom:1px solid var(--line) }
 .emblem i:nth-child(2) { height:19px }
 .emblem i:nth-child(3) { height:9px; background:#c56d3c }
 .index-button { border-left:1px solid var(--line); padding-left:23px; font-weight:620 }
-.toolbar { margin-left:auto; gap:23px }
+.toolbar { gap:23px }
+.view-switch { display:flex; gap:2px; margin-left:auto; background:#edf3ef; padding:3px; border-radius:10px }
+.view-switch button { font-size:14px; white-space:nowrap; border-radius:8px; padding:7px 13px; font-weight:550 }
+.view-switch [aria-pressed=true] { color:white; background:var(--teal) }
 .layout { display:grid; grid-template-columns:277px minmax(0,735px); gap:clamp(30px,6vw,95px); padding-bottom:85px }
 main,aside,#material,.choice span { min-width:0 }
-aside { margin-top:43px; position:sticky; top:24px; max-height:calc(100vh - 46px); overflow:auto; padding:6px 10px 18px 4px; scrollbar-width:thin }
+aside { margin-top:43px; position:sticky; top:84px; max-height:calc(100vh - 108px); overflow:auto; padding:6px 10px 18px 4px; scrollbar-width:thin }
 .eyebrow,.group,.stop>strong,.tag,.save,.foot,.counter,small,.muted { font-size:13px; line-height:1.65; color:var(--muted) }
 .eyebrow,.stop>strong,.group { letter-spacing:.055em; font-weight:650; color:var(--teal) }
 .group { margin:18px 0 4px 10px; font-size:12px }
@@ -50,6 +54,17 @@ nav small { font:11px/1.5 var(--mono); white-space:nowrap; color:var(--teal) }
 .component strong { color:var(--teal); padding-right:10px; white-space:nowrap }
 .component:hover strong,.stage-banner:hover .map-label { text-decoration:underline }
 .lesson { padding:26px 0 0 }
+body[data-reader=read] :is(.position,main>.mobile,aside [data-open=practice]) { display:none !important }
+.reading-unit { display:flow-root; padding:42px 0 26px }
+.reading-unit+.reading-unit { border-top:1px solid var(--line) }
+.reading-unit:last-child { min-height:calc(100vh - 60px); padding-bottom:25vh }
+.reading-unit h2 { font:700 clamp(27px,3.1vw,38px)/1.4 "Songti SC","Noto Serif CJK SC","SimSun",serif; margin:9px 0 14px; outline:none }
+.reading-unit .intro { color:var(--muted); margin:0 0 24px; font-size:16px }
+.reading-unit .stop { border:0; background:var(--pale); padding:15px 19px; border-radius:7px }
+.reading-unit .stop p { margin-bottom:0 }
+.reading-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; font-size:14px }
+.reading-foot button { padding:9px 0 }
+.reading-foot [aria-pressed=true] { font-weight:650 }
 #kicker { font-size:16px }
 h1,#material h1,#material h2 { font-family:"Songti SC","Noto Serif CJK SC","SimSun",serif; font-weight:700; line-height:1.38; letter-spacing:.012em; text-wrap:pretty }
 h1 { font-size:clamp(30px,3.3vw,42px); margin:8px 0 14px; outline:none !important }
@@ -176,6 +191,14 @@ dialog::backdrop { background:#142c3873 }
   .lesson { padding-top:10px }
   h1 { font-size:32px }
 }
+@media (max-width:800px) {
+  .bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px 0; padding-block:8px 3px }
+  .brand { grid-area:1 / 1 / 2 / 3 }
+  .view-switch { grid-area:1 / 3 / 2 / 5; justify-self:end }
+  .view-switch button { padding:7px 11px }
+  .toolbar { display:contents }
+  .bar>.index-button,.toolbar button { border:0; padding:8px 0; font-size:13px }
+}
 @media (max-width:620px) {
   html { font-size:16px }
   .layout { padding-inline:17px }
@@ -186,10 +209,10 @@ dialog::backdrop { background:#142c3873 }
   .stage summary { padding:11px 9px; font-size:14px; gap:6px }
   .segment span:first-child { font-size:14px }
   .brand { font-size:14px; gap:10px }
-  .bar { padding:11px 17px; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:14px }
-  .toolbar { order:3; flex-basis:100%; justify-content:space-between; margin:2px 0 0; font-size:13px }
-  .toolbar button { padding:4px 3px }
-  .index-button { padding-left:12px }
+  .bar { padding-inline:14px }
+  .view-switch button { font-size:13px; padding:8px 9px }
+  .reading-unit { padding:24px 0 }
+  .reading-unit .intro { font-size:15px; margin-bottom:17px }
   h1 { font-size:27px }
   #lead { font-size:14px; margin-bottom:19px; padding-bottom:17px }
   h3 { font-size:18px }
@@ -205,8 +228,13 @@ dialog::backdrop { background:#142c3873 }
   .cap { padding:14px 17px }
   #material { padding:7px 16px 22px }
 }
+@media (max-width:360px) {
+  .bar { padding-inline:9px }
+  .emblem { display:none }
+  .view-switch button { padding-inline:7px }
+}
 @media print {
-  header,aside,.mobile,.actions,.foot,.save,.records,#retry,#route,#practice,.toolbar { display:none !important }
+  header,aside,.mobile,.actions,.foot,.save,.records,#retry,#route,#practice,.toolbar,.reading-foot { display:none !important }
   html { font-size:10pt }
   .lesson { padding:0 }
   .layout { display:block; padding:0 }

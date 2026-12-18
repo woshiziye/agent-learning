@@ -11,8 +11,12 @@
     <div class="bar">
       <div class="brand"><span aria-hidden="true" class="emblem"><i></i><i></i><i></i></span>Agent 工程与安全</div>
       <button data-open="index" class="index-button">全书目录 ▾</button>
+      <div class="view-switch" role="group" aria-label="阅读模式">
+        <button data-view="study" aria-pressed="true">交互学习</button>
+        <button data-view="read" aria-pressed="false">纯正文</button>
+      </div>
       <div class="toolbar">
-        <button data-open="lab">本章实验</button>
+        <button id="context-action" data-open="lab">本章实验</button>
         <button data-open="library">查资料</button>
         <button data-open="progress">学习记录</button>
       </div>
@@ -47,10 +51,11 @@
         <label for="choose" class="eyebrow" id="short"></label>
         <select id="choose" aria-label="前往本章其他小节"></select>
       </div>
-      <article class="lesson">
+      <div id="reading" hidden></div>
+      <article class="lesson" id="study">
         <div id="kicker" class="eyebrow"></div>
-        <h1 tabindex="-1"></h1>
-        <p id="lead"></p>
+        <h1 data-pin="title" tabindex="-1"></h1>
+        <p data-pin="lead" id="lead"></p>
         <div id="pre"></div>
         <div id="quiz" class="quiz">
           <div class="eyebrow">随手试一下</div>
@@ -64,7 +69,7 @@
         </div>
         <div id="post"></div>
         <div id="practice"></div>
-        <div class="stop"><strong>学到这里就可以停</strong><p id="summary"></p></div>
+        <div class="stop" data-pin="end"><strong>学到这里就可以停</strong><p id="summary"></p></div>
         <div id="route"></div>
         <div class="actions">
           <button id="previous">← 上一节</button>

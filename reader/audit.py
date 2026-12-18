@@ -5,9 +5,9 @@ import re
 from collections import Counter
 
 if __package__:
-    from .build import END, EXERCISE, FOLD, QUIZ, SECTION, collect, read
+    from .build import END, QUIZ, SECTION, collect, lesson_parts, read
 else:
-    from build import END, EXERCISE, FOLD, QUIZ, SECTION, collect, read
+    from build import END, QUIZ, SECTION, collect, lesson_parts, read
 
 
 def visible(fragment):
@@ -41,11 +41,7 @@ def body_text(chapter):
         summary = END.search(section)
         paragraphs = []
         for part in (section[:quiz.start()], section[quiz.end():summary.start()]):
-            part = FOLD.sub("", part)
-            part = EXERCISE.split(part, maxsplit=1)[0]
-            part = re.sub(r"^\[核对练习 .+$", "", part, flags=re.M)
-            if part.strip():
-                paragraphs.append(part.strip())
+            paragraphs.extend(raw.strip() for shared, raw in lesson_parts(part) if shared)
         yield chapter["units"][i]["id"], "\n\n".join(paragraphs)
 
 

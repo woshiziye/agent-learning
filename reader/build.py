@@ -103,6 +103,34 @@ def render(src, text):
     return result.replace("[ ] ", "☐ ")
 
 
+def lesson_parts(text):
+    """Yield (shared with continuous reading, Markdown) on one side of a quiz."""
+    # Exercise 1-2 starts before the quiz. Its explanation continues after it.
+    # Stop at the exercise on this side only, and handle the other side afresh.
+    last = 0
+    for fold in [*FOLD.finditer(text), None]:
+        stop = fold.start() if fold else len(text)
+        chunk = text[last:stop]
+        task = EXERCISE.search(chunk) or re.search(r"^\[核对练习 ", chunk, re.M)
+        shared = chunk[:task.start()] if task else chunk
+        if shared.strip():
+            yield True, shared.strip("\n")
+        if task:
+            yield False, text[last + task.start():]
+            return
+        if fold:
+            yield False, fold[0]
+            last = fold.end()
+
+
+def render_lesson(src, text):
+    parts = []
+    for shared, raw in lesson_parts(text):
+        fragment = render(src, raw)
+        parts.append(f'<div class="prose">{fragment}</div>' if shared else fragment)
+    return "".join(parts)
+
+
 def require(value, location):
     if not value:
         raise ValueError("Check lesson format: " + location)
@@ -169,7 +197,8 @@ def parse_chapter(p, recordings):
             "id":uid, "anchor":loc, "chapter":number, "seq":int(seq),
             "topic":topic, "title":question_title,
             "lead":lead, "minutes":int(minutes), "group":groups.get(seq,""),
-            "pre":render(path,body[:q.start()]), "post":render(path,body[q.end():end.start()]),
+            "pre":render_lesson(path,body[:q.start()]),
+            "post":render_lesson(path,body[q.end():end.start()]),
             "question":MD.renderInline(question), "choices":[MD.renderInline(x) for _,x in options],
             "key":ord(answer)-65, "feedback":render(path,why), "close":MD.renderInline(end[1]),
             "fingerprint":quiz_stamp(q),

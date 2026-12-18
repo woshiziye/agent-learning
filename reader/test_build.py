@@ -57,6 +57,37 @@ class CourseTests(unittest.TestCase):
         self.assertIn("上海现在多少度", first["1.1"])
         self.assertIn("MockLLM", first["1.1"])  # The teaching continues after the quiz.
 
+    def test_shared_prose_and_exercise_parts(self):
+        example = ("正文 A\n\n<details>\n<summary>选读</summary>\n\n可选内容\n\n</details>\n\n"
+                   "正文 B\n\n### 练习 1-1 试一下\n\n练习要求")
+        blocks = list(build.lesson_parts(example))
+        self.assertEqual([text for visible, text in blocks if visible], ["正文 A", "正文 B"])
+        self.assertEqual([visible for visible, _ in blocks], [True, False, True, False])
+        rendered = build.render_lesson("example.md", example)
+        for text in ["正文 A", "正文 B", "可选内容", "练习要求"]:
+            self.assertEqual(rendered.count(text), 1)
+        self.assertEqual(rendered.count('class="prose"'), 2)
+
+    def test_reader_preserves_all_lesson_content(self):
+        for chapter in self.chapters:
+            source = build.read(chapter["path"])
+            starts = list(build.SECTION.finditer(source))
+            for i, start in enumerate(starts):
+                stop = starts[i+1].start() if i+1 < len(starts) else len(source)
+                text = source[start.end():stop]
+                quiz = build.QUIZ.search(text)
+                summary = build.END.search(text)
+                unit = chapter["units"][i]
+                with self.subTest(lesson=unit["id"]):
+                    for field, part in (("pre", text[:quiz.start()]), ("post", text[quiz.end():summary.start()])):
+                        self.assertEqual(audit.visible(unit[field]),
+                                         audit.visible(build.render(chapter["path"], part)))
+                        # Same exclusions as the standalone pure-text edition.
+                        plain = build.EXERCISE.split(build.FOLD.sub("", part), maxsplit=1)[0]
+                        plain = re.sub(r"^\[核对练习 .+$", "", plain, flags=re.M)
+                        shared = "\n\n".join(raw for show, raw in build.lesson_parts(part) if show)
+                        self.assertEqual(build.MD.render(plain), build.MD.render(shared))
+
     def test_review_follows_the_selected_path(self):
         for order, project, section, previous in (
                 ("book", "A", "4.3", "4.2"), ("stage", "A", "4.3", "10.3"),
