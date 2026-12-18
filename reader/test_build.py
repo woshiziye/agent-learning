@@ -55,7 +55,10 @@ class CourseTests(unittest.TestCase):
                     self.assertNotRegex(body, r"随手试一下|看答案和推导|### 练习 |<details>|核对练习")
         first = dict(audit.body_text(self.chapters[0]))
         self.assertIn("上海现在多少度", first["1.1"])
-        self.assertIn("MockLLM", first["1.1"])  # The teaching continues after the quiz.
+        self.assertIn("MockLLM", first["1.1"])
+        self.assertIn("漏查", first["1.1"])
+        self.assertIn("多查", first["1.1"])
+        self.assertIn("没有译文", first["1.1"])  # The worked example after the quiz must survive.
 
     def test_shared_prose_and_exercise_parts(self):
         example = ("正文 A\n\n<details>\n<summary>选读</summary>\n\n可选内容\n\n</details>\n\n"
@@ -147,7 +150,10 @@ class CourseTests(unittest.TestCase):
         previous = quiz.partition("\n\n> ")[0] + "\n\n</details>"
         stamp = build.quiz_stamp(build.QUIZ.search(quiz))
         self.assertEqual(stamp, build.quiz_stamp(build.QUIZ.search(previous)))
-        self.assertNotEqual(stamp, build.quiz_stamp(build.QUIZ.search(quiz.replace("选 A。", "选 B。"))))
+        key = build.QUIZ.search(quiz)[3]
+        other = "B" if key == "A" else "A"
+        changed = quiz.replace(f"**选 {key}。**", f"**选 {other}。**", 1)
+        self.assertNotEqual(stamp, build.quiz_stamp(build.QUIZ.search(changed)))
 
     def test_build_without_executing_labs(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(build.subprocess, "run") as run:

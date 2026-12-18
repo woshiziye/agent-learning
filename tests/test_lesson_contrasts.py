@@ -21,12 +21,27 @@ def capture(function, *args):
     return buf.getvalue()
 
 
-def run_example(name):
-    return subprocess.check_output([sys.executable, "-B", str(ROOT / "labs" / name)],
+def run_example(name, *args):
+    return subprocess.check_output([sys.executable, "-B", str(ROOT / "labs" / name), *args],
                                    cwd=ROOT, text=True, encoding="utf-8", timeout=15)
 
 
 class LessonContrasts(unittest.TestCase):
+    def test_weather_keyword_misses_reading_and_triggers_on_translation(self):
+        for question in ("上海现在多少度？", "把上海气温翻译成英文"):
+            with self.subTest(question=question):
+                output = run_example("01_messages.py", question)
+                self.assertIn("收到：" + question, output)
+                self.assertIn("工具调用尝试数 0", output)
+                self.assertIn("本轮没有请求工具", output)
+                self.assertNotIn("工具回执", output)
+
+        output = run_example("01_messages.py", "把上海天气翻译成英文")
+        self.assertIn("get_weather", output)
+        self.assertRegex(output, r'工具回执.*"city": "上海".*"temp": 26')
+        self.assertEqual(output.count("模型回复"), 1)
+        self.assertTrue(output.rstrip().endswith("工具调用尝试数 1"))
+
     def test_model_rounds_and_tool_calls(self):
         scenario = importlib.import_module("02_raw_agent").scenario_c
         first, second = capture(scenario, 1), capture(scenario, 2)
