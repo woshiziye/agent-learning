@@ -1,12 +1,14 @@
 """Check the reader against the same files a learner opens on GitHub."""
 import json
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 import re
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from reader import build
+from reader import audit, build
 
 
 class CourseTests(unittest.TestCase):
@@ -42,6 +44,31 @@ class CourseTests(unittest.TestCase):
         for before, after in [("4.2","5.1"), ("6.7","10.1"), ("10.3","4.3"),
                               ("4.5","7.1"), ("9.5","11.1")]:
             self.assertEqual(path[path.index(before) + 1], after)
+
+    def test_review_separates_teaching_from_quizzes(self):
+        for chapter in self.chapters:
+            lessons = dict(audit.body_text(chapter))
+            for unit in chapter["units"]:
+                with self.subTest(section=unit["id"]):
+                    body = lessons[unit["id"]]
+                    self.assertTrue(body.strip())
+                    self.assertNotRegex(body, r"随手试一下|看答案和推导|### 练习 |<details>|核对练习")
+        first = dict(audit.body_text(self.chapters[0]))
+        self.assertIn("上海现在多少度", first["1.1"])
+        self.assertIn("MockLLM", first["1.1"])  # The teaching continues after the quiz.
+
+    def test_review_follows_the_selected_path(self):
+        for order, project, section, previous in (
+                ("book", "A", "4.3", "4.2"), ("stage", "A", "4.3", "10.3"),
+                ("stage", "A", "23.1", "20.4"), ("stage", "B", "23.1", "21.3"),
+                ("stage", "C", "23.1", "22.5")):
+            with self.subTest(order=order, project=project, section=section):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    audit.review_body(self.data, section, order, project)
+                self.assertIn(f"上一节 {previous} 的结尾", out.getvalue())
+        with self.assertRaises(ValueError):
+            audit.review_body(self.data, "20.1", "stage", "B")
 
     def test_map_rejects_duplicate_or_missing_lessons(self):
         source = build.read("学习地图.md")

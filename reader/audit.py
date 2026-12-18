@@ -5,9 +5,9 @@ import re
 from collections import Counter
 
 if __package__:
-    from .build import collect
+    from .build import END, EXERCISE, FOLD, QUIZ, SECTION, collect, read
 else:
-    from build import collect
+    from build import END, EXERCISE, FOLD, QUIZ, SECTION, collect, read
 
 
 def visible(fragment):
@@ -28,6 +28,52 @@ def signals(unit):
         yield "正确项在必读正文中逐字出现"
     if len(set(choices)) < len(choices):
         yield "存在重复选项"
+
+
+def body_text(chapter):
+    """Keep visible prose on both sides of the quiz, including the worked examples in chapter 1."""
+    source = read(chapter["path"])
+    starts = list(SECTION.finditer(source))
+    for i, start in enumerate(starts):
+        end = starts[i+1].start() if i+1 < len(starts) else len(source)
+        section = source[start.end():end]
+        quiz = QUIZ.search(section)
+        summary = END.search(section)
+        paragraphs = []
+        for part in (section[:quiz.start()], section[quiz.end():summary.start()]):
+            part = FOLD.sub("", part)
+            part = EXERCISE.split(part, maxsplit=1)[0]
+            part = re.sub(r"^\[核对练习 .+$", "", part, flags=re.M)
+            if part.strip():
+                paragraphs.append(part.strip())
+        yield chapter["units"][i]["id"], "\n\n".join(paragraphs)
+
+
+def review_body(book, section=None, order="book", project="A"):
+    units = {u["id"]: u for c in book["chapters"] for u in c["units"]}
+    if section and section not in units:
+        raise ValueError(f"找不到小节 {section}")
+    prose = dict(pair for chapter in book["chapters"] for pair in body_text(chapter))
+    sequence = list(units)
+    if order == "stage":
+        projects = {20: "A", 21: "B", 22: "C"}
+        sequence = [key for stage in book["stages"] for group in stage["groups"]
+                    for key in group["ids"]
+                    if projects.get(units[key]["chapter"], project) == project]
+    if section and section not in sequence:
+        raise ValueError(f"项目 {project} 的路线不包含 {section}")
+    for i, key in enumerate(sequence):
+        if section and key != section:
+            continue
+        u = units[key]
+        print(f'## {key} {u["topic"]} · {u["title"]}\n')
+        if section and i:
+            prev = units[sequence[i-1]]
+            print(f'上一节 {prev["id"]} 的结尾　{prev["close"]}\n')
+        print(u["lead"], prose[key], u["close"], sep="\n\n", end="\n\n")
+        if section and i+1 < len(sequence):
+            nxt = units[sequence[i+1]]
+            print(f'下一节 {nxt["id"]} 的开头　{nxt["lead"]}')
 
 
 def review(book, section=None):
@@ -63,8 +109,14 @@ def review(book, section=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--section", help="指定小节号，例如 3.1")
+    parser.add_argument("--body", action="store_true", help="单独阅读正文，跳过题目、解析和折叠材料")
+    parser.add_argument("--order", choices=["book", "stage"], default="book", help="正文按章号或学习阶段排列")
+    parser.add_argument("--project", choices=list("ABC"), default="A", help="按阶段读正文时选择的实战项目")
     args = parser.parse_args()
     try:
-        review(collect(), args.section)
+        if args.body:
+            review_body(collect(), args.section, args.order, args.project)
+        else:
+            review(collect(), args.section)
     except ValueError as error:
         parser.error(str(error))
