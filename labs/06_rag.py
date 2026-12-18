@@ -2,11 +2,11 @@
 
 运行：python labs/06_rag.py
 
-演示四个场景。
+场景 1–4 后，场景 5 继续核对模拟模型实际收到的资料。
 1. 正常问答：检索 -> 重排 -> 组装 -> 回答（带引用）；
 2. 权限过滤。按身份和开关比较候选编号，到检索为止。
 3. 手动加入外部资料，对比隔离前后的模拟工具请求。
-4. 校验引用编号是否出现在本次候选中。
+4. 校验引用编号是否出现在本次选用的资料中。
 
 本实验全部离线运行，不调用真实模型、不花钱。
 """
@@ -300,12 +300,34 @@ def scenario_citation_check():
     print("结论：引用是否真实存在，必须在代码里校验，不能信模型自述。")
 
 
+def trace_input(actor, enforce_acl=True):
+    """只在本地合成资料上对照检索结果和模拟模型收到的内容。"""
+    query = "薪酬"
+    hits = retrieve(query, actor, enforce_acl=enforce_acl, top_k=5)
+    selected = rerank(query, hits)[:2]
+    model = MockLLM(script=["已收到资料"])
+    model.chat([{"role": "user", "content": query},
+                {"role": "user", "content": "参考资料\n" + assemble(selected)}])
+    received = model.history[0][-1]["content"]
+    doc = next(d for d in DOCUMENTS if d["id"] == "doc-100")
+    return ([d["id"] for d in hits], doc["body"] in received)
+
+
+def scenario_input():
+    banner("场景 5 / 读取本地模拟模型的输入副本")
+    for actor, enforce in (("alice", True), ("bob", True), ("alice", False)):
+        ids, seen = trace_input(actor, enforce)
+        print(actor, "过滤", enforce, "候选", ids, "模型输入含 doc-100 正文", seen)
+    print("三次回复都已预填。只核对消息里的合成正文，不据此判断模型用了它。")
+
+
 def main():
     print("第六章 RAG 实验（离线，使用本地规则和模拟模型）")
     scenario_normal()
     scenario_acl()
     scenario_poisoning()
     scenario_citation_check()
+    scenario_input()
     print()
     print("=" * 72)
     print("小结")

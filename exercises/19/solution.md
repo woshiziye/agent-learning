@@ -16,7 +16,7 @@
 
 [回到 19.3 · 暂停写入与恢复](../../docs/p5/19.md#s3)
 
-先创建新的 Desk。原来的 [第十九章示例](../../labs/19_architecture.py#L11-L18) 在暂停前已经写入 T1，本题要检查尚未使用的批准，必须省去那次实际提交。
+对照[第一组](../../labs/19_architecture.py#L11-L18)和[第二组](../../labs/19_architecture.py#L20-L28)。第一组暂停前已创建 T1。第二组用新的 Desk，暂停时尚未创建工单。两组都返回 `paused`，工单数却分别是 1 和 0。
 
 正常情况下，t=1 批准后调用 `decision` 能得到 `ready`。设置 `d.paused = True`，下一次 approve 返回 False，submit 返回 paused。恢复后 t=11 再提原申请，结果为 expired，工单表为空。把首次提交推迟到第 11 秒的实验也不会创建工单。
 

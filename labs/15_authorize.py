@@ -14,6 +14,10 @@ if __name__ == "__main__":
         ("到期前", SAMPLE, 11), ("恰好到期", SAMPLE, 12),
     ]:
         print(label, desk.decision(req, now))
+    for label, req in [("换申请号", replace(SAMPLE, key="R2")),
+                       ("换动作", replace(SAMPLE, action="close_ticket")),
+                       ("越出优先级范围", replace(SAMPLE, priority="P1"))]:
+        print(label, desk.decision(req, 3))
     print("只预检，写入数", len(desk.tickets))
 
     print("只改变第 11 秒的动作，每组从独立的空工单表开始")

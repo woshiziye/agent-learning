@@ -32,8 +32,11 @@
         for step in plan:
             name, args = step["action"], step["args"]
             out = registry.call(name, args)
-            if out.startswith("错误"):
-                prompt = [{"role": "user", "content": out + " 返回修正后的参数对象，或 null 跳过。"}]
+            if name == "get_weather" and out.startswith("错误：unit 只能是"):
+                failure = json.dumps({"action": name, "args": args, "error": out},
+                                     ensure_ascii=False)
+                prompt = [{"role": "user", "content": failure +
+                           " 返回修正后的参数对象，或 null 跳过。"}]
                 try:
                     corrected = json.loads(executor_llm.chat(prompt)["content"])
                 except (ValueError, TypeError):
@@ -43,10 +46,10 @@
             results.append({"step": step["action"], "result": out})
         return "检查每项结果", results
 
-只处理本地只读工具。这里的 `max_steps` 限制计划里有几步，每一步至多再修正一次参数。第十一章再给整个任务设预算。规划和执行使用两个脚本模型，分别测试计划 JSON 损坏与某次工具参数错误。
+这个示例只为本地天气工具的单位错误请求一次修正。其他错误保留原结果，不自动重试。这里的 `max_steps` 限制计划里有几步，每一步至多再修正一次参数。第十一章再给整个任务设预算。规划和执行使用两个脚本模型，分别测试计划 JSON 损坏与某次工具参数错误。
 
 要点：**规划器的输出也要当不可信输入处理**（它可能输出非法 JSON、越权的动作名）。
-执行前要检查 `action` 是否在允许的工具白名单里。
+执行前要检查 `action` 是否在允许的工具白名单里。把第二步改成未获准的工具，两次都给出这份计划，确认第一步也没执行。再只改合法计划中的城市，分别核对 `registry.call_log` 中的参数。若两次都查上海，就检查是否仍在使用固定的 `workers`。
 
 <a id="ex-4-2"></a>
 

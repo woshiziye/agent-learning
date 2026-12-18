@@ -30,4 +30,6 @@
 
 对 `assess(["+ NOTE revised"] + PATCHES["D1"])` 断言 hits 等于 [4]。实际使用时把结论绑定到变更版本和位置。内容变化后重新检查，不能用旧批准覆盖新内容。
 
+再对照[同时检查行号与输出的测试](../../tests/test_teaching_goals.py#L90-L108)。临时给 D1 开头增加 `+ NOTE CLASSROOM_ONLY`，通过 `review` 跑完整查询。`hits` 必须为 `[4]`，同时检查工具回执和助手回复都没有带出说明标记或原始日志行。只测 `assess` 看不到后两处输出。
+
 [回到正文](../../docs/p6/21.md) · [自检](checklist.md)

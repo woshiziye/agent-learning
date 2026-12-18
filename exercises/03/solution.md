@@ -8,6 +8,8 @@
 
 在 [工具说明](../../labs/mock/tools.py#L150-L158) 里，`enum` 列出支持的小写单位。在 [get_weather](../../labs/mock/tools.py#L59-L79) 里，`if unit not in ("c", "f")` 才实际拒绝非法值。改说明不会自动改变函数行为。
 
+先运行 `python3 labs/03_tool_calling.py`，对照[场景 4](../../labs/03_tool_calling.py#L103-L117)里的 u1 和 u2。确认错误进入第二轮输入后，再用自己的函数做同样的验证。
+
 可以把下面的检查保存为 `labs/check_03_example.py`，在项目根目录执行 `python3 labs/check_03_example.py`。先检查教材函数。要检查自己的实现，把 `get_weather` 改为从 `my_03` 导入，并换上自己的工具说明。
 
     import json

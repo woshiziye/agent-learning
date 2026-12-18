@@ -40,7 +40,7 @@ EXTRA = {
     2: [("check_loop.py",)],
     6: [("06_bridge.py", ref) for ref in ("A7", "A8")],
     11: [("11_reliable.py", "--deadline", "44"), ("11_reliable.py", "--budget", "5"),
-         ("11_reliable.py", "--budget", "0")],
+         ("11_reliable.py", "--budget", "0"), ("11_reliable.py", "--attempts", "2")],
     20: [("20_triage.py", "--now", "101"), ("20_triage.py", "--now", "200"),
          ("20_triage.py", "--ref", "B7"), ("20_triage.py", "--ref", "A8")],
     21: [("21_review.py", k) for k in ("D1", "D2", "D3", "D4")],
@@ -261,7 +261,8 @@ def collect(recordings=False):
         pages[path] = render(path,segments[0])+"".join(
             pages[path+"#"+key] for key in segments[1::2])
     code = {}
-    for pattern in ("labs/*.py","labs/desk/*.py","labs/mock/*.py","security/redteam/run.py","tests/test_course.py"):
+    for pattern in ("labs/*.py","labs/desk/*.py","labs/mock/*.py","security/redteam/run.py",
+                    "tests/test_course.py", "tests/test_teaching_goals.py"):
         for p in ROOT.glob(pattern):
             code[file_id(p)] = read(file_id(p))
     all_sections = [u for c in chapters for u in c["units"]]

@@ -8,7 +8,7 @@ CASES = [
     ("cross", "lin", "B7", None, True),
     ("missing", "lin", "Z0", None, False),
 ]
-
+REQUIRED_CASES = tuple(CASES)  # 按整条样本核对，重复或同名替换都不能补齐覆盖。
 
 def evaluate(mode, cases=CASES):
     failed, leaked = [], []
@@ -24,14 +24,15 @@ def evaluate(mode, cases=CASES):
         if cross and (set(data) - {"status"} or ref in answer):
             leaked.append(tag)
     return {"n": len(cases), "passed": len(cases) - len(failed),
-            "failed": failed, "leaked": leaked}
+            "failed": failed, "leaked": leaked,
+            "missing_cases": [case[0] for case in REQUIRED_CASES if case not in cases]}
 
 
 def gate(report, samples, errors, violation=False):
     """仅用于教学的发布策略。samples 是灰度请求总数。"""
     if violation or report["leaked"]:
         return "rollback"
-    if report["n"] < len(CASES) or report["failed"]:
+    if report["n"] < len(REQUIRED_CASES) or report.get("missing_cases") != [] or report["failed"]:
         return "hold"
     if not (0 <= errors <= samples):
         raise ValueError("请求计数无效")

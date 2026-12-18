@@ -16,3 +16,13 @@ if __name__ == "__main__":
     d.paused = True
     print("暂停", d.submit(req, 5))
     print("审计", replay(d.events, "lin", "R1"), "写入", len(d.tickets))
+
+    print("另一次独立运行，在写入前暂停")
+    pending = Desk()
+    pending.approve("mei", req, 1)
+    pending.paused = True
+    print("暂停时重新批准", pending.approve("mei", req, 2))
+    print("暂停时提交", pending.submit(req, 3))
+    pending.paused = False
+    print("第 11 秒恢复后重新提交", pending.submit(req, 11),
+          "写入", len(pending.tickets), "事件", len(pending.events))

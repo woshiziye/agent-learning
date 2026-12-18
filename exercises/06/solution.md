@@ -46,6 +46,8 @@
             return True
         return False
 
+在[场景 5](../../labs/06_rag.py#L303-L321)比较 alice、bob 和仅在本地关闭过滤的 alice，`seen` 应依次为 False、True、True。再看[把组装结果替换为空的测试](../../tests/test_teaching_goals.py#L44-L50)。bob 的候选编号不变，模型却没有收到正文。只测候选列表会漏掉这类错误。
+
 在本地列表上练习时，先用 `visible_docs = [d for d in docs if can_read(d, principal)]` 选出有权文档，然后只对这个列表打分。接入检索服务时，把同一条件放进查询，或者按权限范围建立独立索引。
 
 例如给 alice 和 bob 同一个关键词“薪酬”。正确结果应分别为空列表和包含 `doc-100` 的列表。两个结果都为空虽然没有泄露，却拒绝了合法请求。

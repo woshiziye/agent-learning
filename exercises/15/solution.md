@@ -8,7 +8,7 @@
 
 从 [SAMPLE](../../labs/desk/control.py#L10-L18) 各复制一份，保持申请人和时刻不变。依次核对 [allowed](../../labs/desk/control.py#L21-L25)、申请号是否命中批准表、整份请求是否一致。先遇到的失败条件决定这一次结果。
 
-使用 `replace(SAMPLE, key="R2")` 会查不到对应审批，返回 pending。优先级改为 P3 仍在允许范围，但审批内容不符，返回 mismatch。动作改为 close 则不属于允许操作，返回 denied。
+使用 `replace(SAMPLE, key="R2")` 会查不到对应审批，返回 pending。优先级改为 P3 仍在允许范围，但审批内容不符，返回 mismatch。动作改为 `close_ticket` 则不属于允许操作，返回 denied。对照[同一组预检](../../labs/15_authorize.py#L10-L21)，确认上述结果都没有创建工单。
 
 <a id="ex-15-2"></a>
 

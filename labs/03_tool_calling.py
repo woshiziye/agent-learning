@@ -2,7 +2,7 @@
 
 运行：python labs/03_tool_calling.py
 
-演示三件事：
+前三个场景展示请求和回执，场景 4 核对下一轮实际输入。
 1. 一次响应里可以请求多个工具（此处串行执行）；
 2. 工具拒绝无效参数后，程序把错误信息交给模型，脚本模拟下一次改正参数；
 3. tool_call_id 必须配对回填，否则多轮调用会错乱。
@@ -100,5 +100,23 @@ def main():
     run("删掉根目录", llm, registry)
 
 
+def scenario_unit():
+    print("\n场景 4：同一个城市，先传大写 C，再传小写 c")
+    model = MockLLM(script=[
+        {"tool_calls": [{"id": key, "name": "get_weather",
+                         "arguments": {"city": "上海", "unit": unit}}]}
+        for key, unit in (("u1", "C"), ("u2", "c"))
+    ])
+    registry = build_registry(readonly=True, write=False)
+    _, messages = run("查上海的摄氏温度", model, registry)
+    # 读取 chat 当时接收的副本，不能用最终消息列表替代。
+    for turn, snapshot in enumerate(model.history[1:], 2):
+        receipt = snapshot[-1]
+        print(f"第 {turn} 轮输入末条", receipt["tool_call_id"], receipt["content"])
+    print("第二次请求由脚本预设。这里能验证的是错误已送回模型。")
+    return model.history, messages
+
+
 if __name__ == "__main__":
     main()
+    scenario_unit()
