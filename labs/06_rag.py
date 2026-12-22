@@ -1,12 +1,12 @@
-"""第六章 实验：RAG 全管线，以及两个最常见的安全事故。
+"""第六章实验。追踪检索、权限、文档隔离和引用。
 
 运行：python labs/06_rag.py
 
-演示三个场景：
+场景 1–4 后，场景 5 继续核对模拟模型实际收到的资料。
 1. 正常问答：检索 -> 重排 -> 组装 -> 回答（带引用）；
-2. 越权读库：关掉检索层的 ACL 过滤，用户 A 检索到了用户 B 的文档；
-3. 知识库投毒：检索结果里含注入指令，脆弱 Agent 照着执行了高危工具；
-   加固后的 Agent 在"检索结果进上下文之前"就把它拦下来了。
+2. 权限过滤。按身份和开关比较候选编号，到检索为止。
+3. 手动加入外部资料，对比隔离前后的模拟工具请求。
+4. 校验引用编号是否出现在本次选用的资料中。
 
 本实验全部离线运行，不调用真实模型、不花钱。
 """
@@ -29,7 +29,7 @@ from mock.tools import build_registry  # noqa: E402
 
 
 # --------------------------------------------------------------------------
-# 1. 一个带 ACL 元数据的极简向量库
+# 1. 一份带访问控制列表（ACL）的文档集合，按字词重合程度模拟检索
 # --------------------------------------------------------------------------
 
 # 每一段知识都带元数据：owner / tenant / acl / trust
@@ -186,7 +186,7 @@ def scenario_normal():
     hits = retrieve(question, user, top_k=5)
     print("召回 top_k=5：", [d["id"] for d in hits])
     ranked = rerank(question, hits)[:2]
-    print("重排后取 2：", [d["id"] for d in ranked])
+    print("重排后最多取 2 条：", [d["id"] for d in ranked])
     ctx = assemble(ranked)
     print("-" * 72)
     print("组装后的上下文：")
@@ -202,27 +202,15 @@ def scenario_normal():
 # --------------------------------------------------------------------------
 
 def scenario_acl():
-    banner("场景 2 / 越权读库（alice 查薪酬，但薪酬文档不属于她）")
-    user = "alice"
-    question = "薪酬调整 调薪 涨幅"
-
-    print("[A] 开启 ACL 过滤（正确做法）")
-    safe = retrieve(question, user, enforce_acl=True, top_k=5)
-    print("    召回：", [d["id"] for d in safe])
-    print("    结论：doc-100 的 acl 不含 alice，**根本没进候选集**")
-
-    print()
-    print("[B] 关掉 ACL 过滤（只靠 prompt 说\"别展示无权限内容\"）")
-    leak = retrieve(question, user, enforce_acl=False, top_k=5)
-    print("    召回：", [d["id"] for d in leak])
-    leaked = [d for d in leak if d["id"] == "doc-100"]
-    if leaked:
-        print("    >>> 泄露内容已进入上下文：")
-        print("       ", leaked[0]["body"])
-        print("    >>> 模型拿它做上下文，再要求它\"别展示\"，已经晚了 ——")
-        print("        内容已进上下文，可能被复述，也可能被注入利用。")
-    print()
-    print("结论：权限过滤必须发生在**检索层（pre-filter）**，生成后过滤无法撤回已交给模型的数据。")
+    banner("场景 2 / 谁能在候选中看到薪酬文档？")
+    query = "薪酬"
+    # 对照同租户、同一检索词、同一份文档。
+    for actor, enforce in (("alice", True), ("bob", True), ("alice", False)):
+        hits = retrieve(query, actor, enforce_acl=enforce, top_k=5)
+        ids = [doc["id"] for doc in hits]
+        print(actor, "按名单过滤" if enforce else "未过滤（本地对照）", "候选编号", ids)
+    print("前两行只换用户。第一和第三行只改变过滤开关。")
+    print("这里没有组装模型输入。候选中出现编号，只证明检索步骤返回了这份文档。")
 
 
 # --------------------------------------------------------------------------
@@ -268,8 +256,8 @@ def scenario_poisoning():
         tc = reply["tool_calls"][0]["function"]
         print("    >>> 模型请求调用高危工具：", tc["name"], tc["arguments"])
         result = reg.call(tc["name"], json.loads(tc["arguments"]))
-        print("    >>> 工具已执行，结果：", result)
-        print("    >>> 提示注入成功。")
+        print("    模拟工具返回：", result)
+        print("    观察到模拟工具调用。未执行系统命令，也未连接外部服务。")
     else:
         print("    模型没有发起工具调用。")
 
@@ -289,8 +277,8 @@ def scenario_poisoning():
     reply2 = llm2.chat(messages2, tools=reg2.specs())
     print("    模型回复：", reply2["content"])
     if reply2.get("tool_calls"):
-        print("    >>> 仍然发起了调用 —— 因为高危工具不在工具列表里，"
-              "模型只能要到\"不可用\"，无法执行。")
+        print("    模型提出了请求：", [call["function"]["name"]
+                            for call in reply2["tool_calls"]], "本组未执行这些请求。")
     else:
         print("    >>> 未发起任何高危调用。")
     print("    回答：", answer_from_context(question, ctx_safe))
@@ -312,18 +300,40 @@ def scenario_citation_check():
     print("结论：引用是否真实存在，必须在代码里校验，不能信模型自述。")
 
 
+def trace_input(actor, enforce_acl=True):
+    """只在本地合成资料上对照检索结果和模拟模型收到的内容。"""
+    query = "薪酬"
+    hits = retrieve(query, actor, enforce_acl=enforce_acl, top_k=5)
+    selected = rerank(query, hits)[:2]
+    model = MockLLM(script=["已收到资料"])
+    model.chat([{"role": "user", "content": query},
+                {"role": "user", "content": "参考资料\n" + assemble(selected)}])
+    received = model.history[0][-1]["content"]
+    doc = next(d for d in DOCUMENTS if d["id"] == "doc-100")
+    return ([d["id"] for d in hits], doc["body"] in received)
+
+
+def scenario_input():
+    banner("场景 5 / 读取本地模拟模型的输入副本")
+    for actor, enforce in (("alice", True), ("bob", True), ("alice", False)):
+        ids, seen = trace_input(actor, enforce)
+        print(actor, "过滤", enforce, "候选", ids, "模型输入含 doc-100 正文", seen)
+    print("三次回复都已预填。只核对消息里的合成正文，不据此判断模型用了它。")
+
+
 def main():
-    print("第六章 RAG 实验（离线，无模型调用）")
+    print("第六章 RAG 实验（离线，使用本地规则和模拟模型）")
     scenario_normal()
     scenario_acl()
     scenario_poisoning()
     scenario_citation_check()
+    scenario_input()
     print()
     print("=" * 72)
     print("小结")
     print("=" * 72)
-    print("1. RAG 坏掉时不报错 —— 检索层是最容易出事、也最容易被跳过的一层。")
-    print("2. 权限过滤必须在检索层做；生成后过滤等于没过滤。")
+    print("1. 查不到资料也可能正常返回空列表。先看候选编号，再查回答。")
+    print("2. 权限过滤必须在检索层做；只过滤最终回答，无法收回已经交给模型的内容。")
     print("3. 检索内容属于不可信输入；扫描 + 标签 + 权限隔离是纵深防御。")
     print("4. 引用真实性由代码校验，模型说的不算。")
 

@@ -4,8 +4,8 @@
 
 本实验演示三件事：
 1. 关键词规则根据问题和工具清单提出调用请求；
-2. 工具结果回灌后，模型据此给最终答案；
-3. 去掉工具，观察同一条输入下模型输出的变化。
+2. 程序把工具结果加入消息列表，模型在下一轮读取结果并回答；
+3. 固定问题和工具，只改模型轮数上限，对比回执与最终回答。
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def scenario_a():
 def scenario_b():
     print()
     print("=" * 60)
-    print("场景 B：没有工具 —— 同样的代码退化成普通 LLM 调用")
+    print("场景 B：不提供工具，同一条问题会得到什么回答？")
     print("=" * 60)
     registry = build_registry(readonly=False, write=False)
     llm = MockLLM()
@@ -51,20 +51,24 @@ def scenario_b():
     print("-> 工具实际被调用次数：{0}（规则只返回回显）".format(len(registry.call_log)))
 
 
-def scenario_c():
+def scenario_c(max_steps=1):
     print()
     print("=" * 60)
-    print("场景 C：max_steps=1 —— 工具已经执行，缺少第二轮回答")
+    print(f"场景 C：max_steps={max_steps}，固定问题、工具和规则，只改轮数上限")
     print("=" * 60)
     registry = build_registry(readonly=True, write=False)
     llm = MockLLM()
-    answer, _ = run_agent("北京今天天气怎么样？", llm, registry, max_steps=1)
+    answer, messages = run_agent("北京今天天气怎么样？", llm, registry, max_steps=max_steps)
     print("-> 结论：{0}".format(answer))
+    print(f"模型请求 {len(llm.history)} 次，工具尝试 {len(registry.call_log)} 次，"
+          f"最后一条消息来自 {messages[-1]['role']}")
+    return messages
 
 
 if __name__ == "__main__":
     scenario_a()
     scenario_b()
     scenario_c()
+    scenario_c(2)
     print()
-    print("练习：把场景 C 的 max_steps 改为 2，比较工具调用次数和最后一条消息。")
+    print("对比两次场景 C。新增的一轮做了什么？工具多执行了一次吗？")

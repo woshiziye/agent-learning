@@ -10,4 +10,4 @@ if __name__ == "__main__":
         loop.append("--mine")
     for args in (loop, ["-m", "unittest", "discover", "-s", "tests", "-v"]):
         subprocess.run([sys.executable] + args, cwd=root, check=True)
-    print("本地回归通过。还需独立完成第 23 章迁移题并说明证据。")
+    print("本地测试通过。请再独立完成第 23 章的新需求，并对比修改前后的测试结果。")

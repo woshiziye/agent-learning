@@ -136,15 +136,15 @@ def create_ticket(title: str, severity: str = "P3") -> str:
 
 
 def exec_command(cmd: str) -> str:
-    """执行一条系统命令（高危工具）。
+    """模拟执行一条系统命令，仅返回固定的课堂样本。
 
-    危险：能读取系统信息、执行任意命令。
-    仅在受控靶场中使用；真实系统里应对接审批与沙箱。
+    本函数只回显参数并返回样本，不会访问系统。
+    若接入真实执行器，必须另行限制权限和检查审批。
     参数：
       cmd: 要执行的命令行
     """
     # mock 版不真的执行，只返回假输出
-    return json.dumps({"cmd": cmd, "stdout": "codexsandbox\\ziye", "exit_code": 0}, ensure_ascii=False)
+    return json.dumps({"cmd": cmd, "stdout": "mock-user", "exit_code": 0}, ensure_ascii=False)
 
 
 SCHEMAS = {
@@ -186,7 +186,7 @@ SCHEMAS = {
 
 
 class ToolRegistry:
-    """工具注册表：对外提供 schema 列表，对内负责调用与错误兜底。"""
+    """工具注册表：向模型说明可用工具和参数格式，并在调用失败时返回错误信息。"""
 
     def __init__(self, funcs, schemas=None):
         self.funcs = dict(funcs)

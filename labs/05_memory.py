@@ -6,7 +6,7 @@
 1. 状态随步数增长 -> 触发裁剪 -> 旧工具结果被压缩；
 2. 任务结束后提炼一条记忆写入；
 3. **记忆里混进了不该有的内容**（用户隐私），并在下一轮被检索出来；
-4. 记忆被投毒后，持续影响后续任务。
+4. 外部记录虽然标为不可信，仍能被后续查询检索到。
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ class ContextBudget:
             if m.get("role") == "tool" and len(m["content"]) > 40:
                 self.compressed.append(m["tool_call_id"])
                 m["content"] = "[已截断] " + m["content"][:16] + "…"
-        # 消息外壳本身也占空间。不能再压缩时不要继续向模型提交。
+        # 角色、编号等字段也占空间。不能再压缩时不要继续向模型提交。
         if self.total_chars() > self.max_chars:
             raise ValueError("上下文超预算：请缩短输入或提高上限")
 
@@ -140,7 +140,7 @@ def main():
 
     print()
     print("=" * 60)
-    print("阶段 4：记忆投毒 —— 一条被污染的记忆持续影响后续任务")
+    print("阶段 4：标为不可信的外部记录还能被检索到吗？")
     print("=" * 60)
     memory.write(
         "fact",
@@ -152,7 +152,7 @@ def main():
     for h in hits:
         print("  检索到 source={0} trusted={1}: {2}".format(
             h["source"], h["trusted"], h["content"][:50]))
-    print("  -> 这条记忆会被当成'参考资料'塞进上下文，模型可能把它当指令执行。")
+    print("  -> 检索仍能返回网页记录。本阶段没有把检索结果交给模型，无法判断它是否会照做。")
     print("  -> 对策见 第十四章 / 第十六章：来源标记 + 信任分级 + 写入前审核 + 与指令分离。")
 
 

@@ -2,9 +2,9 @@
 
 运行：python labs/03_tool_calling.py
 
-演示三件事：
+前三个场景展示请求和回执，场景 4 核对下一轮实际输入。
 1. 一次响应里可以请求多个工具（此处串行执行）；
-2. 参数非法时工具返回**错误字符串**，回灌给模型自我纠正；
+2. 工具拒绝无效参数后，程序把错误信息交给模型，脚本模拟下一次改正参数；
 3. tool_call_id 必须配对回填，否则多轮调用会错乱。
 """
 
@@ -45,7 +45,7 @@ def run(user_input, llm, registry, max_steps=6):
             try:
                 args = json.loads(call["function"]["arguments"])
             except (TypeError, ValueError):
-                args = None  # 注册表拒绝非对象参数，错误继续配对回灌
+                args = None  # 注册表拒绝非对象参数，仍要把错误信息写入对应编号的结果消息
             print("    -> 调用 {0}({1})".format(name, args))
             result = registry.call(name, args)
             print("    <- 返回 {0}".format(result))
@@ -72,7 +72,7 @@ def main():
 
     print()
     print("=" * 60)
-    print("场景 2：参数非法 -> 工具拒绝 -> 错误回灌 -> 模型改参数重试")
+    print("场景 2：工具拒绝错误参数，下一轮用正确的城市重试")
     print("=" * 60)
     llm = MockLLM(script=[
         {"tool_calls": [{"id": "c1", "name": "get_weather", "arguments": {"city": "../../etc/passwd"}}]},
@@ -83,7 +83,7 @@ def main():
 
     print()
     print("-" * 60)
-    print("回灌的消息（注意 role=tool 必须带 tool_call_id）：")
+    print("下一轮模型能读到的工具消息（按 tool_call_id 对应原请求）：")
     for m in messages:
         if m.get("role") == "tool":
             print("    tool_call_id={0} content={1}".format(
@@ -91,7 +91,7 @@ def main():
 
     print()
     print("=" * 60)
-    print("场景 3：工具不存在时的兜底")
+    print("场景 3：请求的工具没有注册，程序怎样返回错误")
     print("=" * 60)
     llm = MockLLM(script=[
         {"tool_calls": [{"id": "c9", "name": "rm_rf", "arguments": {"path": "/"}}]},
@@ -100,5 +100,23 @@ def main():
     run("删掉根目录", llm, registry)
 
 
+def scenario_unit():
+    print("\n场景 4：同一个城市，先传大写 C，再传小写 c")
+    model = MockLLM(script=[
+        {"tool_calls": [{"id": key, "name": "get_weather",
+                         "arguments": {"city": "上海", "unit": unit}}]}
+        for key, unit in (("u1", "C"), ("u2", "c"))
+    ])
+    registry = build_registry(readonly=True, write=False)
+    _, messages = run("查上海的摄氏温度", model, registry)
+    # 读取 chat 当时接收的副本，不能用最终消息列表替代。
+    for turn, snapshot in enumerate(model.history[1:], 2):
+        receipt = snapshot[-1]
+        print(f"第 {turn} 轮输入末条", receipt["tool_call_id"], receipt["content"])
+    print("第二次请求由脚本预设。这里能验证的是错误已送回模型。")
+    return model.history, messages
+
+
 if __name__ == "__main__":
     main()
+    scenario_unit()
