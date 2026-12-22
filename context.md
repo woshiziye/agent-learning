@@ -4,6 +4,8 @@
 
 本文记录长期目标和设计取舍。接续工作先看 [handoff.md](handoff.md)，修改仓库遵循 [AGENTS.md](AGENTS.md)。学习入口是[在线阅读器](https://woshiziye.github.io/agent-learning/)和[学习指南](学习指南.md)。
 
+仓库维护时，用 Git 管理分支、提交和推送，用 GitHub 插件查找、创建和核对 PR。这样提交评审无需依赖本机 GitHub CLI 的登录和命令审批。具体流程见[提交改动](AGENTS.md#提交改动)。
+
 ## 为谁设计
 
 读者有一些编程经验，可能习惯使用真实的聊天助手，正在系统学习 Agent。每天能用的时间不固定，有时只能在手机上读几分钟，回到电脑前才有机会改代码。

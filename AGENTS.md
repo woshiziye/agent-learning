@@ -106,14 +106,16 @@
 
 ## 提交改动
 
+**查找、创建、更新和核对 PR 统一使用 GitHub 插件，不再使用 GitHub CLI（`gh`）。** 分支管理、提交和推送仍用 Git。不操作浏览器提交、发布或合并。
+
 1. 运行 `git status --short --branch` 检查当前分支和未提交的改动，保留用户已有的工作。
-2. 新任务先运行 `git fetch origin`，再从最新的 `origin/main` 创建任务分支，例如 `git switch --no-track -c docs/update-guide origin/main`。继续已有 PR 时，使用该 PR 的源分支。
+2. 新任务先运行 `git fetch origin`，再从最新的 `origin/main` 创建任务分支，例如 `git switch --no-track -c docs/update-guide origin/main`。继续已有 PR 时，先用插件的 `get_pr_info` 确认 PR 仍开放、目标为 `main`，再使用它的源分支。
 3. 在任务分支上修改并验证。提交前对照本次差异检查 `context.md` 和 `handoff.md` 是否仍准确、彼此一致，补齐受影响的内容。只暂存本次任务涉及的文件，用 `git diff --cached` 核对内容后再提交。
 4. 有写入权限时可以直接推送非 `main` 分支。推送前再次确认分支名，明确指定远端目标分支，例如 `git push -u origin docs/update-guide`。示例中的分支名应替换为实际任务分支名。
-5. 通过命令行使用 `gh pr create` 创建 PR，源分支为任务分支，目标分支为 `main`。说明改动目的、主要变更和验证结果。已有对应 PR 时，推送到原分支更新该 PR。用 `gh pr view` 或 Git 远端引用核对，不操作浏览器提交、发布或合并。
-6. 核对 PR 的目标分支和文件差异，向用户返回 PR 链接。用户只要求提 PR 时，保持 PR 打开，不自行合并。
+5. 创建前用插件的 `search_prs` 按仓库和源分支查找开放的 PR。已有对应 PR 时，推送到原分支即可更新，不重复创建。确认没有对应 PR 后，用 `create_pull_request` 创建，源分支为任务分支，目标分支为 `main`。正文说明改动目的、主要变更和验证结果。
+6. 创建或更新后，用 `get_pr_info` 核对状态、源分支、目标分支和最新提交号，用 `list_pr_changed_filenames` 核对变更文件清单。确认与本地已检查的差异一致后，向用户返回 PR 链接。用户只要求提 PR 时，保持 PR 打开，不自行合并。
 
-若推送或创建 PR 失败，保留任务分支和提交，说明阻塞原因。不得改为直推 `main` 或关闭分支保护。
+若推送或插件操作失败，保留任务分支和提交，说明失败环节和原因。若仓库授权不足，说明缺少的权限。重试创建前先查重。不得改用 `gh` 或浏览器，不得直推 `main` 或关闭分支保护。
 
 ## 课程改完后同步 GitHub Pages
 

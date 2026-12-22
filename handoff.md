@@ -44,23 +44,18 @@
 
 ## 需要修改仓库时
 
-本次通过 GitHub 插件创建了 [PR #3](https://github.com/woshiziye/agent-learning/pull/3)，已核对目标分支与文件清单。后续修订前先查看评审状态，避免重复创建。单独补交这份交接说明无需再次发布网页。
+本次通过 GitHub 插件创建了 [PR #3](https://github.com/woshiziye/agent-learning/pull/3)，已核对目标分支与文件清单。后续按 [AGENTS.md 的提交流程](AGENTS.md#提交改动)使用插件管理 PR。
 
-先核对最新状态。下面的命令在仓库根目录执行，均不修改工作区文件。
+继续本次工作前，用插件的 `get_pr_info` 查询 `woshiziye/agent-learning` 的 PR #3，确认状态、源分支、目标分支和最新提交。再在仓库根目录核对本地分支与远端提交。
 
 ```sh
 git status --short --branch
 git fetch origin
-gh pr view 3 -R woshiziye/agent-learning --json state,baseRefName,headRefName,headRefOid,url
-git log -1 origin/gh-pages --format='%H %B'
-```
-
-如果当前会话无法使用 `gh pr view`，可用下面的命令核对远端提交。引用相同只能确认提交对应关系，不能单独证明 PR 仍开放。
-
-```sh
 git ls-remote origin refs/heads/main refs/heads/docs/explain-experiment-output refs/pull/3/head refs/heads/gh-pages
 ```
 
-- 继续开放的 PR 时，推送到它的源分支。若已合并，按 [AGENTS.md](AGENTS.md) 从最新 `origin/main` 建新分支。使用命令行，不操作浏览器提交或合并，不直接推送 `main`，保留 PR 供仓库所有者审阅。
+核对发布来源时，在已获取发布分支的仓库中运行 `git log -1 origin/gh-pages --format='%H %B'`，查看发布提交记录的源码版本。
+
+- PR 仍开放时，推送到它的源分支，再用插件核对最新提交和变更文件。若已合并，从最新 `origin/main` 建新分支。仅凭 Git 引用不能判断 PR 是否仍开放。
 - 课程或阅读器有改动时，按[阅读器说明](reader/README.md)测试，从已推送的源码构建，在独立发布目录更新 `gh-pages` 并回读线上文件。仅改本交接文档或项目背景时，核对在线版本即可。
 - 后续若学习安排、发布版本或待验证事项有变化，更新本页对应段落。长期设计取舍保留在 [context.md](context.md)，逐章复核结论保留在 [reader/REVIEW.md](reader/REVIEW.md)。
