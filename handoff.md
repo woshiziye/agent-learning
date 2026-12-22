@@ -36,13 +36,15 @@
 
 | 项目 | 可核对的记录 |
 |---|---|
-| 仓库与评审 | [PR #2](https://github.com/woshiziye/agent-learning/pull/2) 已合并至主线 `aaf0698`。本次分支 `docs/explain-experiment-output`，见[与主线的差异](https://github.com/woshiziye/agent-learning/compare/main...docs/explain-experiment-output)。 |
-| 课程源码 | [`e4d5cc3`](https://github.com/woshiziye/agent-learning/commit/e4d5cc36172349c15a5b3ee992ac3ddf851b884e) 加入三次试学，保留已有章节和随堂题 |
-| GitHub Pages | [`gh-pages@ccaeaa6`](https://github.com/woshiziye/agent-learning/commit/ccaeaa6adcc07021cee5f14821c3d14a3e8e113b)，由上述课程源码生成，正式网址返回 HTTP 200，下载文件与发布文件一致 |
+| 仓库与评审 | [PR #2](https://github.com/woshiziye/agent-learning/pull/2) 已合并至主线 `aaf0698`。本次[源码分支](https://github.com/woshiziye/agent-learning/compare/main...docs/explain-experiment-output)已推送，尚未创建 PR。创建命令需要单独审批，当前会话无法发起该审批。 |
+| 课程源码 | [`13db7f5`](https://github.com/woshiziye/agent-learning/commit/13db7f538acd75d9ed1730fe93d64cb1311ea166) 区分程序执行和教学观察，保留原随堂题、练习和三次试学 |
+| GitHub Pages | [`gh-pages@2b1481d`](https://github.com/woshiziye/agent-learning/commit/2b1481dff6ddd5b52f6689630bf29f472864e9b6) 由上述源码生成。[正式网址](https://woshiziye.github.io/agent-learning/) 返回 HTTP 200，下载文件经 `cmp` 比较与发布文件和本地构建一致。 |
 | 规模 | 7 个学习阶段、23 章、102 节、75 道动手练习、51 份运行记录，另有 3 次可选试学 |
-| 上次验证 | 5 项循环测试、33 项课程测试、15 项阅读器测试通过。手机模拟的 6 种组合与原 Python 输出一致。用模拟布局验证了阅读模式切换、续读、试学标记和隔日提醒，尚未做实体手机验收。 |
+| 上次验证 | 5 项循环、35 项课程、16 项阅读器测试通过。102 道随堂题的答题标识未变。用线上文件在 320、375、1000 像素的模拟布局中逐一核对了两处入口的 51 份记录和说明。阅读模式、续读、试学和提醒测试通过，尚未做实体手机验收。 |
 
 ## 需要修改仓库时
+
+本轮剩余的是源码评审。先确认是否已有对应 PR。若分支尚未合并且没有 PR，在可审批的环境中用 `gh pr create -R woshiziye/agent-learning --base main --head docs/explain-experiment-output` 创建，附上[教学核对结果](reader/REVIEW.md)和上表中的验证信息。单独补交这份交接说明无需再次发布网页。
 
 先核对最新状态。下面的命令在仓库根目录执行，均不修改工作区文件。
 
