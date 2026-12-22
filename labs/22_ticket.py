@@ -30,5 +30,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     results, store = exercise(args.ref, args.approve, args.at, args.change)
     print("回执", results)
-    print("写入", len(store.tickets))
-    print("审计", store.events)
+    print("【教学观察】工单表中实际写入", len(store.tickets), "张")
+    print("【教学观察】已保存的审计事件", store.events)

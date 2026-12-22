@@ -128,7 +128,7 @@ def scenario_handoff():
     m = handoff("refund", "billing", {"issue": "发票金额疑问"})  # 转回之前的助手
     m = handoff("billing", "front_desk", {"issue": "发票金额疑问"})  # 超出上限，拒绝第 4 次转交
 
-    print("  交接轨迹：")
+    print("  【教学观察】交接尝试记录（含被拒绝的尝试）：")
     for frm, to, n in trace:
         print("    {0}. {1} -> {2} {3}".format(n, frm, to, "拒绝" if n > MAX_HANDOFF else "通过"))
     print("  最终结果：", "交接被拒，终止" if m is None else "继续")
@@ -223,8 +223,8 @@ def scenario_cross_agent_injection():
     print("  移除高危工具后重新运行：")
     print("    模型回复：", reply2["content"] or reply2.get("tool_calls"))
     print("    模型是否提出请求、注册表是否接受是两项检查。下面核对执行入口。")
-    print("    未注册的工具：", safe_tools.call("exec_command", {}))
-    print("    正常查询能否执行：", not safe_tools.call("search_docs", {"query": "报销"}).startswith("错误"))
+    print("    【独立测试】直接请求未注册的工具：", safe_tools.call("exec_command", {}))
+    print("    【独立测试】正常查询能否执行：", not safe_tools.call("search_docs", {"query": "报销"}).startswith("错误"))
 
 
 def main():

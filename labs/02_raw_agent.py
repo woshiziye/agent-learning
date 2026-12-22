@@ -33,9 +33,9 @@ def scenario_a():
     registry = build_registry(readonly=True, write=False)
     llm = MockLLM()
     answer, messages = run_agent("上海今天天气怎么样？", llm, registry)
-    print("-> 结论：{0}".format(answer))
-    print("-> 消息条数：{0}（system + user + assistant + tool + assistant）".format(len(messages)))
-    print("-> 工具实际被调用次数：{0}".format(len(registry.call_log)))
+    print("【运行结束】循环返回：{0}".format(answer))
+    print("【教学观察】消息条数：{0}（system + user + assistant + tool + assistant）".format(len(messages)))
+    print("【教学观察】工具调用尝试数：{0}".format(len(registry.call_log)))
     return messages
 
 
@@ -47,8 +47,8 @@ def scenario_b():
     registry = build_registry(readonly=False, write=False)
     llm = MockLLM()
     answer, messages = run_agent("上海今天天气怎么样？", llm, registry)
-    print("-> 结论：{0}".format(answer))
-    print("-> 工具实际被调用次数：{0}（规则只返回回显）".format(len(registry.call_log)))
+    print("【运行结束】循环返回：{0}".format(answer))
+    print("【教学观察】工具调用尝试数：{0}（规则只返回回显）".format(len(registry.call_log)))
 
 
 def scenario_c(max_steps=1):
@@ -59,8 +59,8 @@ def scenario_c(max_steps=1):
     registry = build_registry(readonly=True, write=False)
     llm = MockLLM()
     answer, messages = run_agent("北京今天天气怎么样？", llm, registry, max_steps=max_steps)
-    print("-> 结论：{0}".format(answer))
-    print(f"模型请求 {len(llm.history)} 次，工具尝试 {len(registry.call_log)} 次，"
+    print("【运行结束】循环返回：{0}".format(answer))
+    print(f"【教学观察】模型请求 {len(llm.history)} 次，工具尝试 {len(registry.call_log)} 次，"
           f"最后一条消息来自 {messages[-1]['role']}")
     return messages
 

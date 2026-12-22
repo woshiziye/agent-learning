@@ -263,7 +263,7 @@ def main():
         style_event_driven(),
     ]
 
-    banner("四种写法中各有多少次请求被拒绝或结果被隔离")
+    banner("【教学观察】运行后汇总四种写法的请求、拒绝和隔离次数")
     print("  {0:<16} {1:<10} {2:<10} {3}".format("风格", "请求总数", "拒绝", "隔离"))
     for name, g in zip(["手写循环", "链式", "图/状态机", "事件驱动"], guards):
         denied = len([x for x in g.log if x[1] == "denied"])

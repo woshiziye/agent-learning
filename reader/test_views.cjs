@@ -77,6 +77,28 @@ const article = id => '#reading [data-id="'+id+'"]';
 const pin = (root, name) => root+' [data-pin="'+name+'"]';
 const a = open();
 assert.equal(a.state().view,'study');
+if (a.w.document.querySelector('.records')) {
+  // The inline panel and the lab dialog each have an independent selector.
+  const panel = a.$('.records');
+  panel.open = true;
+  panel.dispatchEvent(new a.w.Event('toggle'));
+  const pickRun = (root, suffix) => {
+    const select = a.$(root+' .run-select');
+    select.selectedIndex = Array.from(select.options).findIndex(o=>o.textContent.endsWith(suffix));
+    assert.ok(select.selectedIndex >= 0);
+    select.dispatchEvent(new a.w.Event('change'));
+    return a.$(root+' .run-out').textContent;
+  };
+  assert.match(a.$('.records .run-note').textContent,/②和⑤/);
+  assert.doesNotMatch(a.$('.records .terminal pre').textContent,/[③④⑤]/);
+  assert.match(pickRun('.records','把上海天气翻译成英文'),/⑤ 【教学观察】工具调用尝试数 1/);
+  a.click('#context-action');
+  assert.match(pickRun('#material','compare.py 31'),/预先写好/);
+  assert.doesNotMatch(a.$('#material .run-note').textContent,/②和⑤/);
+  assert.match(a.$('.records .run-note').textContent,/②和⑤/);
+  a.click('#close');
+  panel.open = false;
+}
 a.click('[data-pick="0"]');
 a.click('[data-task="1-1"]');
 a.click('#finish');
@@ -89,6 +111,7 @@ assert.equal(a.w.document.querySelectorAll('.reading-unit').length,94);
 assert.equal(a.w.document.querySelector('#reading :is(details,.quiz,[data-task],[data-pick])'),null);
 assert.ok(!a.$('#reading').textContent.includes('核对练习'));
 assert.ok(a.$(article('1.1')).textContent.includes('MockLLM'));
+assert.match(a.$(article('1.1')).textContent,/教学观察/);
 assert.ok(a.$(article('1.2')).textContent.includes('工具回执'));
 a.view('study');
 assert.equal(a.w.scrollY,quizY);
