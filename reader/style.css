@@ -165,6 +165,10 @@ html:has(#panel[open]) { overflow:hidden }
 #route span { color:var(--muted) }
 #route button { padding:6px 0 }
 select,#find { font-family:inherit; display:block; border-radius:7px; border:1px solid #b8d0c6; background:white; margin-top:6px; color:var(--ink); padding:10px 12px; font-size:16px; width:100%; min-width:0 }
+.run-note { margin:15px 0; overflow-wrap:anywhere }
+.run-note p { font-size:15px; line-height:1.7; margin:8px 0 }
+.run-note strong { display:inline-block; margin-right:.65em; color:var(--teal) }
+.run-note p+p strong { color:var(--rust) }
 .terminal { margin:16px 0; background:#f2f6f4; border-radius:8px }
 .terminal pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; padding-top:4px; max-height:52vh }
 .tag { padding:14px 18px 6px; font-family:var(--mono); overflow-wrap:anywhere }

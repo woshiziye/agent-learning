@@ -53,16 +53,36 @@ def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 
-def record(chapter):
+def recording_commands(chapter):
     commands = [["labs/" + LABS[chapter]]]
     commands += [["labs/" + script, *args] for script, *args in EXTRA.get(chapter, [])]
     if chapter == 14:
         commands.append(["security/redteam/run.py"])
+    return commands
+
+
+def run_notes():
+    """Use the same explanations in the lab index and next to recorded output."""
+    source = "labs/运行记录.md"
+    notes = {}
+    for row in read(source).splitlines():
+        if not row.startswith("| ["):
+            continue
+        match = require(re.fullmatch(r"\| \[[^]]+\]\(([^)]+\.py)\) \| ([^|]+) \| ([^|]+) \|", row), row)
+        script = target(source, match[1])
+        require(script not in notes and match[2].strip() and match[3].strip(), row)
+        notes[script] = dict(action=MD.renderInline(match[2]), observe=MD.renderInline(match[3]))
+    expected = {args[0] for chapter in LABS for args in recording_commands(chapter)}
+    require(set(notes) == expected, f"{source}: {sorted(expected ^ set(notes))}")
+    return notes
+
+
+def record(chapter):
     runs = []
-    for args in commands:
+    for args in recording_commands(chapter):
         run = subprocess.run([sys.executable, "-B", *args], cwd=ROOT, timeout=40, check=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
-        runs.append({"command": "python3 " + " ".join(args), "text": run.stdout.strip()})
+        runs.append({"script": args[0], "command": "python3 " + " ".join(args), "text": run.stdout.strip()})
     return runs
 
 
@@ -265,7 +285,7 @@ def collect(recordings=False):
     pages = {}
     trials = trial_pages(pages)
     for name in ["学习地图.md","学习指南.md","progress.md","docs/p1/basics.md","security/threat-model.md",
-                 "labs/README.md","security/redteam/README.md", "reader/README.md"]:
+                 "labs/README.md","labs/运行记录.md","security/redteam/README.md", "reader/README.md"]:
         pages[name] = render(name,read(name))
     for pattern in ("docs/appendix/*.md","exercises/*/checklist.md","exercises/*/README.md"):
         for p in ROOT.glob(pattern):
@@ -304,7 +324,7 @@ def collect(recordings=False):
             if href not in destinations:
                 excerpts[href] = require(code_excerpt(href, code), href)
     return dict(chapters=chapters,pages=pages,code=code,excerpts=excerpts,
-                stages=learning_path(chapters), trials=trials)
+                stages=learning_path(chapters), trials=trials, runNotes=run_notes())
 
 
 def build(output, recordings=False):

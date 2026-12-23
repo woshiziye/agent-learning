@@ -1,6 +1,6 @@
 # 会话交接 · 当前处于第一阶段试学
 
-**当前决定是先用现有版本学习，暂停全书改写。** 课程已完成多轮复核，三次可选试学已上线。尚未收到本轮试学反馈，不能从发布记录推断读者学到了哪一节。新会话优先解答读者当下的问题，不必重新做一轮全书审查。
+**继续第一阶段试学，按具体疑问局部修订。** 已处理第一章运行记录把教学计数看成必经步骤的困惑。修订覆盖[全书实验入口](labs/运行记录.md)，[复核记录](reader/REVIEW.md)列出关掉显示和改变程序行为的对照。三次可选试学的完成情况仍未知。优先解决读者当下的问题，不必重新做一轮全书审查。
 
 ## 新会话从这里开始
 
@@ -28,35 +28,34 @@
 
 读者不需要先诊断教学设计。由维护者结合反馈、[历史版本与教学目标](reader/REVIEW.md)和实验结果判断原因。尚待观察的是从读懂到动手的跨度、隔日迁移效果和实体手机体验。
 
+如果要沿用这次的例子，先看 [1.2](docs/p1/01.md#s2) 去掉②和⑤后还有没有④，再看 [2.4](docs/p2/02.md#s4) 只删统计和提高轮数上限的区别。读者能否独立区分这两种改动，尚未得到反馈。
+
 ## 已交付的版本
 
 以下是最近一次课程发布的快照。后续维护文档提交可以让 PR 分支领先于已发布的课程源码。
 
 | 项目 | 可核对的记录 |
 |---|---|
-| 仓库与评审 | [woshiziye/agent-learning](https://github.com/woshiziye/agent-learning) · [PR #2](https://github.com/woshiziye/agent-learning/pull/2)，交接时开放，`docs/clarify-course-language` → `main` |
-| 课程源码 | [`e4d5cc3`](https://github.com/woshiziye/agent-learning/commit/e4d5cc36172349c15a5b3ee992ac3ddf851b884e) 加入三次试学，保留已有章节和随堂题 |
-| GitHub Pages | [`gh-pages@ccaeaa6`](https://github.com/woshiziye/agent-learning/commit/ccaeaa6adcc07021cee5f14821c3d14a3e8e113b)，由上述课程源码生成，正式网址返回 HTTP 200，下载文件与发布文件一致 |
+| 仓库与评审 | [PR #3](https://github.com/woshiziye/agent-learning/pull/3) 已创建，`docs/explain-experiment-output` → `main`，交接时开放，待审阅。 |
+| 课程源码 | [`13db7f5`](https://github.com/woshiziye/agent-learning/commit/13db7f538acd75d9ed1730fe93d64cb1311ea166) 区分程序执行和教学观察，保留原随堂题、练习和三次试学 |
+| GitHub Pages | [`gh-pages@2b1481d`](https://github.com/woshiziye/agent-learning/commit/2b1481dff6ddd5b52f6689630bf29f472864e9b6) 由上述源码生成。[正式网址](https://woshiziye.github.io/agent-learning/) 返回 HTTP 200，下载文件经 `cmp` 比较与发布文件和本地构建一致。 |
 | 规模 | 7 个学习阶段、23 章、102 节、75 道动手练习、51 份运行记录，另有 3 次可选试学 |
-| 上次验证 | 5 项循环测试、33 项课程测试、15 项阅读器测试通过。手机模拟的 6 种组合与原 Python 输出一致。用模拟布局验证了阅读模式切换、续读、试学标记和隔日提醒，尚未做实体手机验收。 |
+| 上次验证 | 5 项循环、35 项课程、16 项阅读器测试通过。102 道随堂题的答题标识未变。用线上文件在 320、375、1000 像素的模拟布局中逐一核对了两处入口的 51 份记录和说明。阅读模式、续读、试学和提醒测试通过，尚未做实体手机验收。 |
 
 ## 需要修改仓库时
 
-先核对最新状态。下面的命令在仓库根目录执行，均不修改工作区文件。
+本次通过 GitHub 插件创建了 [PR #3](https://github.com/woshiziye/agent-learning/pull/3)，已核对目标分支与文件清单。后续按 [AGENTS.md 的提交流程](AGENTS.md#提交改动)使用插件管理 PR。
+
+继续本次工作前，用插件的 `get_pr_info` 查询 `woshiziye/agent-learning` 的 PR #3，确认状态、源分支、目标分支和最新提交。再在仓库根目录核对本地分支与远端提交。
 
 ```sh
 git status --short --branch
 git fetch origin
-gh pr view 2 -R woshiziye/agent-learning --json state,baseRefName,headRefName,headRefOid,url
-git log -1 origin/gh-pages --format='%H %B'
+git ls-remote origin refs/heads/main refs/heads/docs/explain-experiment-output refs/pull/3/head refs/heads/gh-pages
 ```
 
-如果当前会话无法使用 `gh pr view`，可用下面的命令核对远端提交。引用相同只能确认提交对应关系，不能单独证明 PR 仍开放。
+核对发布来源时，在已获取发布分支的仓库中运行 `git log -1 origin/gh-pages --format='%H %B'`，查看发布提交记录的源码版本。
 
-```sh
-git ls-remote origin refs/heads/main refs/heads/docs/clarify-course-language refs/pull/2/head refs/heads/gh-pages
-```
-
-- 继续开放的 PR #2 时，推送到它的源分支。若已合并，按 [AGENTS.md](AGENTS.md) 从最新 `origin/main` 建新分支。使用命令行，不操作浏览器提交或合并，不直接推送 `main`，保留 PR 供仓库所有者审阅。
+- PR 仍开放时，推送到它的源分支，再用插件核对最新提交和变更文件。若已合并，从最新 `origin/main` 建新分支。仅凭 Git 引用不能判断 PR 是否仍开放。
 - 课程或阅读器有改动时，按[阅读器说明](reader/README.md)测试，从已推送的源码构建，在独立发布目录更新 `gh-pages` 并回读线上文件。仅改本交接文档或项目背景时，核对在线版本即可。
 - 后续若学习安排、发布版本或待验证事项有变化，更新本页对应段落。长期设计取舍保留在 [context.md](context.md)，逐章复核结论保留在 [reader/REVIEW.md](reader/REVIEW.md)。

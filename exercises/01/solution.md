@@ -43,6 +43,8 @@ if "天气" in last_user and "get_weather" in names:
 | `args = json.loads(function["arguments"])` | 把模型提供的参数文本读成字典 |
 | `registry.call(function["name"], args)` | 调用已经登记的函数，返回结果 |
 
+②和⑤用 `len(registry.call_log)` 读出尝试次数，供你比较调用前后。只去掉这两行，①③④照常出现。若在②后退出，程序根本没走到 `registry.call`，所以没有④。
+
 只增加一次打印不会让模型读到工具结果。程序还需把原请求和回执追加到消息列表，再将更新后的列表交给模型。
 
 **换成发邮件。** 同名收件人必须在执行前确认。执行后如果没收到助手的最终回答，先用邮件服务里的发送记录核对，避免重复发送。

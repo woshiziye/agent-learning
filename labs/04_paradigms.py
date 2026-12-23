@@ -116,13 +116,13 @@ def show(title, steps):
     print("=" * 60)
     for i, (what, detail) in enumerate(steps, start=1):
         print("  {0}. [{1}] {2}".format(i, what, detail))
-    print("  -> 步骤数：{0}".format(len(steps)))
+    print("  【教学观察】记录条数：{0}（按上面的编号统计）".format(len(steps)))
 
 
 def main():
     print("任务：{0}".format(TASK))
     show("L1 固定链式（代码决定下一步）", paradigm_chain(build_registry(write=False)))
-    show("L3 单 Agent 循环（模型决定下一步）", paradigm_agent(build_registry(write=False)))
+    show("L3 单 Agent 循环（按模型回复继续，本例预设了回复）", paradigm_agent(build_registry(write=False)))
     show("L4 编排者-工人（预设计划，固定两个工人）", paradigm_orchestrator(build_registry(write=False)))
     print()
     print("练习：把 L1 第二步改成直接指定检索参数，为什么它仍然是固定流程？")

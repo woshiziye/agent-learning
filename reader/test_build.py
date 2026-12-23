@@ -191,13 +191,25 @@ class CourseTests(unittest.TestCase):
     def test_recorded_scripts_are_course_files(self):
         for chapter in self.chapters:
             with patch.object(build.subprocess, "run") as run:
-                build.record(chapter["number"])
-                for call in run.call_args_list:
+                recordings = build.record(chapter["number"])
+                self.assertEqual(len(recordings), run.call_count)
+                for recording, call in zip(recordings, run.call_args_list):
                     _, flag, filename, *_ = call.args[0]
                     self.assertEqual(flag, "-B")
+                    self.assertEqual(recording["script"], filename)
+                    note = self.data["runNotes"][filename]
+                    self.assertTrue(note["action"] and note["observe"])
                     self.assertIn(filename, self.data["code"])
                     self.assertTrue(call.kwargs["check"])
                     self.assertFalse(call.kwargs.get("shell"))
+
+    def test_run_notes_reject_missing_duplicate_and_unknown_script(self):
+        source = build.read("labs/运行记录.md")
+        row = next(line for line in source.splitlines() if "(01_messages.py)" in line)
+        for change in ("", row + "\n" + row, row.replace("01_messages.py", "other.py")):
+            with self.subTest(row=change), patch.object(build, "read", return_value=source.replace(row, change)):
+                with self.assertRaises(ValueError):
+                    build.run_notes()
 
 
 if __name__ == "__main__":

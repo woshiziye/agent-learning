@@ -74,8 +74,14 @@
   const firstUnfinished = c => c.units.find(u => !done(u)) || c.units[0];
   const jump = (u, label) => '<button class="jump" data-go="' + u.id + '">' + esc(label) + '</button>';
   const link = (href, label) => '<button class="link" data-link="' + esc(href) + '">' + esc(label) + '</button>';
-  const runText = run => '<div class="terminal"><div class="tag">' + esc(run.command)
-    + '</div><pre>' + esc(run.text) + '</pre></div>';
+  function runText(run) {
+    const note = book.runNotes[run.script];
+    return '<div class="run-note" aria-live="polite" aria-atomic="true">' +
+      '<p><strong>程序执行</strong>' + note.action + '</p>' +
+      '<p><strong>教学观察</strong>' + note.observe + '</p></div>' +
+      '<div class="terminal"><div class="tag">' + esc(run.command) +
+      '</div><pre>' + esc(run.text) + '</pre></div>';
+  }
   const docDir = () => 'exercises/' + pad(current.chapter) + '/';
   const inPath = u => !projects.includes(u.chapter) || u.chapter === state.project;
   const readingOrder = () => state.mode === 'book' ? units :
@@ -441,7 +447,7 @@
   }
   function recorder(el) {
     const runs=chapter.runs;
-    el.innerHTML = '<p class="muted">这里展示构建时运行本地脚本得到的输出。若要改代码，请在终端运行对应命令。</p>' +
+    el.innerHTML = '<p class="muted">这里回放本地实验的输出。切换输入可对照记录，修改代码后请在终端重新运行。</p>' +
       '<label>选择输入<select class="run-select">' + runs.map((r,i) =>
         '<option value="'+i+'">'+esc(r.command.replace('python3 ',''))+'</option>').join('') +
       '</select></label><div class="run-out"></div>';

@@ -46,7 +46,7 @@ def run(user_input, llm, registry, max_steps=6):
                 args = json.loads(call["function"]["arguments"])
             except (TypeError, ValueError):
                 args = None  # 注册表拒绝非对象参数，仍要把错误信息写入对应编号的结果消息
-            print("    -> 调用 {0}({1})".format(name, args))
+            print("    -> 准备调用 {0}({1})".format(name, args))
             result = registry.call(name, args)
             print("    <- 返回 {0}".format(result))
             messages.append(
@@ -83,7 +83,7 @@ def main():
 
     print()
     print("-" * 60)
-    print("下一轮模型能读到的工具消息（按 tool_call_id 对应原请求）：")
+    print("【教学观察】从结束时的消息列表摘出工具回执（按 tool_call_id 配对）：")
     for m in messages:
         if m.get("role") == "tool":
             print("    tool_call_id={0} content={1}".format(
@@ -112,7 +112,7 @@ def scenario_unit():
     # 读取 chat 当时接收的副本，不能用最终消息列表替代。
     for turn, snapshot in enumerate(model.history[1:], 2):
         receipt = snapshot[-1]
-        print(f"第 {turn} 轮输入末条", receipt["tool_call_id"], receipt["content"])
+        print(f"【教学观察】第 {turn} 轮输入末条", receipt["tool_call_id"], receipt["content"])
     print("第二次请求由脚本预设。这里能验证的是错误已送回模型。")
     return model.history, messages
 

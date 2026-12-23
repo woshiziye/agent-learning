@@ -88,7 +88,7 @@ def run_with_budget(memory, registry, user_input, llm):
     if hits:
         budget.add({"role": "user", "content":
                     "相关记忆：" + json.dumps([h["content"] for h in hits], ensure_ascii=False)})
-        print("  [记忆命中] {0}".format([h["content"][:40] for h in hits]))
+        print("  【教学观察】命中预览（每条最多 40 字符）{0}".format([h["content"][:40] for h in hits]))
 
     for step in range(1, 6):
         resp = llm.chat(budget.messages, tools=registry.specs())
@@ -117,12 +117,12 @@ def main():
     ])
     answer, budget = run_with_budget(memory, registry, "上海天气和报销制度", llm)
     print("  回答：{0}".format(answer))
-    print("  上下文长度：{0} 字符，已压缩 {1} 条旧工具结果".format(
+    print("  【教学观察】结束时的上下文长度：{0} 字符，已压缩 {1} 条旧工具结果".format(
         budget.total_chars(), len(budget.compressed)))
 
     print()
     print("=" * 60)
-    print("阶段 2：任务结束，把结论提炼成记忆写入")
+    print("阶段 2：实验直接写入三条预设记忆，包含两条不该保存的内容")
     print("=" * 60)
     memory.write("fact", "用户常问上海天气和报销制度")
     # 下面这条是 bug：把用户隐私和模型的中间推理一起写进了长期记忆

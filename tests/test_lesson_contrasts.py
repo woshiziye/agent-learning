@@ -32,7 +32,8 @@ class LessonContrasts(unittest.TestCase):
             with self.subTest(question=question):
                 output = run_example("01_messages.py", question)
                 self.assertIn("收到：" + question, output)
-                self.assertIn("工具调用尝试数 0", output)
+                self.assertIn("② 【教学观察】工具调用尝试数 0", output)
+                self.assertNotRegex(output, "[③④⑤]")
                 self.assertIn("本轮没有请求工具", output)
                 self.assertNotIn("工具回执", output)
 
@@ -40,7 +41,37 @@ class LessonContrasts(unittest.TestCase):
         self.assertIn("get_weather", output)
         self.assertRegex(output, r'工具回执.*"city": "上海".*"temp": 26')
         self.assertEqual(output.count("模型回复"), 1)
+        self.assertEqual(re.findall(r"^([①-⑤]) 【教学观察】工具调用尝试数 (\d+)$", output, re.M),
+                         [("②", "0"), ("⑤", "1")])
         self.assertTrue(output.rstrip().endswith("工具调用尝试数 1"))
+
+    def test_disabling_display_preserves_the_loop(self):
+        from loop import run_agent
+        from mock.llm import MockLLM
+        from mock.tools import build_registry
+
+        def run(limit, log):
+            reg = build_registry()
+            model = MockLLM()
+            answer, messages = run_agent("上海天气", model, reg, max_steps=limit, log=log)
+            return answer, messages, reg.call_log, model.history
+
+        for limit in (1, 2):
+            lines = []
+            shown = run(limit, lines.append)
+            quiet = run(limit, lambda _: None)
+            self.assertTrue(lines)
+            self.assertEqual(shown, quiet)
+            _, messages, attempts, inputs = quiet
+            self.assertEqual((len(attempts), len(inputs)), (1, limit))
+            self.assertEqual(messages[-1]["role"], "tool" if limit == 1 else "assistant")
+
+    def test_request_limit_includes_denials_without_printing(self):
+        guard = importlib.import_module("08_frameworks").Guard()
+        self.assertFalse(guard.check("exec_command", {})[0])
+        for _ in range(4):
+            self.assertTrue(guard.check("search_docs", {"query": "报销"})[0])
+        self.assertEqual(guard.check("search_docs", {"query": "报销"}), (False, "超出工具调用预算"))
 
     def test_model_rounds_and_tool_calls(self):
         scenario = importlib.import_module("02_raw_agent").scenario_c
